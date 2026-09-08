@@ -1,0 +1,415 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// MASTER / OPERASIONAL DATA (Editable via UI)
+// ============================================================
+
+model Zone {
+  id          Int          @id @default(autoincrement())
+  code        String       @unique @db.VarChar(20)
+  name        String       @unique
+  description String?
+  dmaConfig   DmaConfig?
+  nodes       Node[]
+  annotations Annotation[]
+  nrwCalcs    NrwCalculation[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  deletedAt   DateTime?
+
+  @@map("zones")
+}
+
+model DmaConfig {
+  id                  Int  @id @default(autoincrement())
+  zoneId              Int  @unique
+  zone                Zone @relation(fields: [zoneId], references: [id])
+  targetNRW           Float @default(25.0)
+  minPressure         Float @default(1.0)
+  maxPressure         Float @default(6.0)
+  operatingHoursStart Int  @default(6)
+  operatingHoursEnd   Int  @default(22)
+  alertFlowMin        Float?
+  alertFlowMax        Float?
+  alertPressureMin    Float?
+  alertPressureMax    Float?
+
+  @@map("dma_configs")
+}
+
+model NodeType {
+  id          Int    @id @default(autoincrement())
+  code        String @unique
+  name        String
+  color       String @default("#1976D2")
+  category    String?
+  description String?
+  icon        String @default("📊")
+  nodes       Node[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  @@map("node_types")
+}
+
+model MeterType {
+  id          Int    @id @default(autoincrement())
+  code        String @unique
+  name        String
+  icon        String @default("📊")
+  category    String?
+  description String?
+  nodes       Node[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  @@map("meter_types")
+}
+
+model Node {
+  id               Int            @id @default(autoincrement())
+  nodeId           String         @unique @db.VarChar(50)
+  name             String
+  typeId           Int
+  type             NodeType       @relation(fields: [typeId], references: [id])
+  meterTypeId      Int?
+  meterType        MeterType?     @relation(fields: [meterTypeId], references: [id])
+  meterTypeValue   Float?
+  zoneId           Int?
+  zone             Zone?          @relation(fields: [zoneId], references: [id])
+  location         String?
+  description      String?
+  sr               Int?
+  flowMeter        Float?
+  scadaCode        String?
+
+  dataMode         String         @default("AUTO")
+  thresholdMin     Float?
+  thresholdMax     Float?
+  overrideValue    Float?
+  overrideReason   String?
+  overrideBy       String?
+  overrideAt       DateTime?
+  is_locked        Boolean        @default(false)
+  isActive         Boolean        @default(true)
+
+  posX             Float?         @default(0)
+  posY             Float?         @default(0)
+
+  currentFlowRate  Float          @default(0)
+  currentPressure  Float          @default(0)
+  pumpStatus       String         @default("OFF")
+  lastTelemetryAt  DateTime?
+
+  reading          Reading?
+  telemetryLogs    TelemetryLog[]
+  sensorDevices    SensorDevice[]
+  manualReadings   ManualReading[]
+  telemetryAggs    TelemetryAggregate[]
+  edgesFrom        Edge[]         @relation("fromNode")
+  edgesTo          Edge[]         @relation("toNode")
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  deletedAt        DateTime?
+
+  @@index([zoneId])
+  @@index([typeId])
+  @@index([deletedAt])
+  @@index([pumpStatus])
+  @@index([scadaCode])
+  @@index([is_locked])
+  @@map("nodes")
+}
+
+model Reading {
+  id            Int      @id @default(autoincrement())
+  nodeId        Int      @unique
+  node          Node     @relation(fields: [nodeId], references: [id])
+  periodStart   DateTime @db.Date
+  periodEnd     DateTime @db.Date
+  produksi      Float    @default(0)
+  distribusi    Float    @default(0)
+  billed        Float    @default(0)
+  debitAir      Float?
+  pemakaian     Float?
+  nrw           Float?
+  source        String   @default("MANUAL")
+  operatorId    String?
+  operatorName  String?
+  verifiedAt    DateTime?
+  verifiedBy    String?
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("readings")
+}
+
+// ============================================================
+// INTERNAL / TIME-SERIES DATA (Read-only, HTTP Ingest)
+// ============================================================
+
+model SensorDevice {
+  id              Int      @id @default(autoincrement())
+  deviceId        String   @unique @db.VarChar(50)
+  nodeId          Int
+  node            Node     @relation(fields: [nodeId], references: [id])
+  sensorType      String   @default("FLOW_PRESSURE")
+  protocol        String   @default("HTTP")
+  firmwareVersion String?
+  hardwareVersion String?
+  location        String?
+  batteryLevel    Float?
+  signalStrength  Int?
+  installDate     DateTime?
+  lastSeenAt      DateTime?
+  isActive        Boolean  @default(true)
+  config          Json     @default("{}")
+  telemetryLogs   TelemetryLog[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([nodeId, isActive])
+  @@map("sensor_devices")
+}
+
+model TelemetryLog {
+  id              BigInt       @id @default(autoincrement())
+  sensorDeviceId  Int
+  sensorDevice    SensorDevice @relation(fields: [sensorDeviceId], references: [id])
+  nodeId          Int
+  node            Node         @relation(fields: [nodeId], references: [id])
+  flowRate        Float?
+  pressure        Float?
+  temperature     Float?
+  batteryLevel    Float?
+  signalStrength  Int?
+  quality         String       @default("GOOD")
+  pumpStatus      String       @default("OFF")
+  valvePosition   Float?
+  source          String       @default("HTTP")
+  rawPayload      Json?
+  recordedAt      DateTime     @default(now()) @db.Timestamp(6)
+
+  @@index([nodeId, recordedAt])
+  @@index([sensorDeviceId, recordedAt])
+  @@index([recordedAt])
+  @@map("telemetry_logs")
+}
+
+model TelemetryAggregate {
+  id            BigInt   @id @default(autoincrement())
+  nodeId        Int
+  node          Node     @relation(fields: [nodeId], references: [id])
+  period        String
+  periodStart   DateTime @db.Timestamp(6)
+  periodEnd     DateTime @db.Timestamp(6)
+  avgFlowRate   Float?
+  minFlowRate   Float?
+  maxFlowRate   Float?
+  avgPressure   Float?
+  minPressure   Float?
+  maxPressure   Float?
+  totalVolume   Float?
+  uptimePct     Float?
+  sampleCount   Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  @@unique([nodeId, period, periodStart])
+  @@index([nodeId, periodStart])
+  @@map("telemetry_aggregates")
+}
+
+// ============================================================
+// MANUAL OVERRIDE / OPERATOR INPUT
+// ============================================================
+
+model ManualReading {
+  id            Int      @id @default(autoincrement())
+  nodeId        Int
+  node          Node     @relation(fields: [nodeId], references: [id])
+  operatorId    String
+  operatorName  String
+  flowRate      Float?
+  pressure      Float?
+  notes         String?
+  overrideType  String   @default("FLOW")
+  previousValue Float?
+  newValue      Float?
+  reason        String?
+  recordedAt    DateTime @default(now())
+
+  @@index([nodeId, recordedAt])
+  @@map("manual_readings")
+}
+
+// ============================================================
+// AUDIT TRAIL / SECURITY
+// ============================================================
+
+model AuditLog {
+  id            BigInt   @id @default(autoincrement())
+  entityType    String
+  entityId      String
+  action        String
+  oldData       Json?
+  newData       Json?
+  changedFields String   @default("[]")
+  actorId       String
+  actorType     String   @default("USER")
+  ipAddress     String?
+  userAgent     String?
+  correlationId String?
+  createdAt     DateTime @default(now()) @db.Timestamp(6)
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model ApiToken {
+  id              Int      @id @default(autoincrement())
+  name            String
+  tokenHash       String   @unique @db.VarChar(255)
+  tokenPrefix     String   @unique @db.VarChar(20)
+  scopes          Json     @default("[]")
+  allowedZones    Json     @default("[]")
+  rateLimit       Int      @default(1000)
+  expiresAt       DateTime?
+  lastUsedAt      DateTime?
+  usageCount      Int      @default(0)
+  isActive        Boolean  @default(true)
+  revokedAt       DateTime?
+  revokedBy       String?
+  revokedReason   String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([tokenPrefix])
+  @@index([isActive, expiresAt])
+  @@map("api_tokens")
+}
+
+// ============================================================
+// AUTHENTICATION / AUTHORIZATION
+// ============================================================
+
+model User {
+  id                     Int      @id @default(autoincrement())
+  username               String   @unique @db.VarChar(50)
+  passwordHash           String   @db.VarChar(255)
+  name                   String   @db.VarChar(100)
+  role                   String   @default("ADMIN") // ADMIN only
+  isActive               Boolean  @default(true)
+  isFirstLogin           Boolean  @default(true)
+  lastLoginAt            DateTime?
+  lastPasswordChangeAt   DateTime?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  deletedAt              DateTime?
+
+  sessions               Session[]
+
+  @@index([username])
+  @@index([role])
+  @@map("users")
+}
+
+model Session {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshToken  String   @unique @db.VarChar(512)
+  userAgent     String?
+  ipAddress     String?
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  createdAt     DateTime @default(now())
+
+  @@index([userId])
+  @@index([refreshToken])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// ============================================================
+// TOPOLOGY / HYDRAULIC
+// ============================================================
+
+model Edge {
+  id           Int      @id @default(autoincrement())
+  fromNodeId   Int
+  fromNode     Node     @relation("fromNode", fields: [fromNodeId], references: [id])
+  toNodeId     Int
+  toNode       Node     @relation("toNode", fields: [toNodeId], references: [id])
+  label        String?  @db.VarChar(50)
+  capacity     Float?
+  diameter     Float?
+  material     String?
+  length       Float?
+  direction    String   @default("one_way")
+  roughness    Float?   @default(130)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  deletedAt    DateTime?
+
+  @@unique([fromNodeId, toNodeId])
+  @@index([toNodeId])
+  @@map("edges")
+}
+
+model Annotation {
+  id     Int    @id @default(autoincrement())
+  zoneId Int?
+  zone   Zone?  @relation(fields: [zoneId], references: [id])
+  posX   Float
+  posY   Float
+  width  Float
+  height Float
+  color  String @default("#FFE082")
+  label  String?
+
+  @@map("annotations")
+}
+
+// ============================================================
+// NRW CALCULATION
+// ============================================================
+
+model NrwCalculation {
+  id              Int      @id @default(autoincrement())
+  zoneId          Int
+  zone            Zone     @relation(fields: [zoneId], references: [id])
+  periodStart     DateTime @db.Date
+  periodEnd       DateTime @db.Date
+  totalProduksi   Float
+  totalDistribusi Float
+  totalBilled     Float
+  totalPemakaian  Float
+  totalNRW        Float
+  totalNRWPercent Float
+  physicalLoss    Float?
+  commercialLoss  Float?
+  totalSR         Float?
+  pemakaianPerSR  Float?
+  rasioVsTarget   Float?
+  calculationMethod String @default("STANDARD")
+  computedAt      DateTime @default(now())
+  computedBy      String   @default("SYSTEM")
+  notes           String?
+
+  @@unique([zoneId, periodStart, periodEnd])
+  @@index([zoneId, periodStart])
+  @@map("nrw_calculations")
+}

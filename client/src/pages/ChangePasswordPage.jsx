@@ -1,0 +1,93 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { Button, Input, Card } from '../components/ui';
+
+export default function ChangePasswordPage() {
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const { changePassword } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+
+    if (newPassword !== confirmPassword) {
+      setError('Password baru tidak cocok.');
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      setError('Password baru minimal 6 karakter.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await changePassword(currentPassword, newPassword);
+      navigate('/dashboard', { replace: true });
+    } catch (err) {
+      setError(err.response?.data?.error || 'Gagal mengubah password. Periksa password lama Anda.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex h-screen items-center justify-center bg-bg-body p-4">
+      <Card className="w-full max-w-md p-8">
+        <div className="text-center mb-8">
+          <img src="/logo_pdm.png" alt="Logo" className="w-16 h-16 mx-auto mb-4 object-contain" />
+          <h1 className="text-2xl font-bold text-text-primary">Ubah Password</h1>
+          <p className="text-text-secondary text-sm mt-1">Anda harus mengubah password sebelum melanjutkan.</p>
+        </div>
+
+        {error && (
+          <div className="mb-6 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm" role="alert">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <Input
+            label="Password Lama"
+            type="password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            required
+            autoComplete="current-password"
+            placeholder="Masukkan password lama"
+          />
+
+          <Input
+            label="Password Baru"
+            type="password"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            required
+            autoComplete="new-password"
+            placeholder="Masukkan password baru (min. 6 karakter)"
+          />
+
+          <Input
+            label="Konfirmasi Password Baru"
+            type="password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            required
+            autoComplete="new-password"
+            placeholder="Ulangi password baru"
+          />
+
+          <Button type="submit" className="w-full" disabled={loading} size="lg">
+            {loading ? 'Memproses...' : 'Ubah Password'}
+          </Button>
+        </form>
+      </Card>
+    </div>
+  );
+}
