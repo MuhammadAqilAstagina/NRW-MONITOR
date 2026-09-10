@@ -1,34 +1,49 @@
-const XLSX = require('xlsx');
+const ExcelJS = require('exceljs');
 const { node: nodeRepository } = require('../repositories');
 
 async function exportReadingsToCsv(zoneId) {
   const where = { deletedAt: null, isActive: true };
   if (zoneId) where.zoneId = Number(zoneId);
 
-  const nodes = await nodeRepository.findMany({
-    where,
-    include: {
-      reading: { select: { produksi: true, distribusi: true, billed: true, pemakaian: true, nrw: true, debitAir: true } },
-      type: { select: { name: true } },
-      zone: { select: { name: true } },
-    },
-  });
+  const BATCH_SIZE = 500;
+  let cursor = undefined;
+  const allNodes = [];
 
-  const rows = nodes.map((n) => ({
-    'Node ID': n.nodeId,
-    'Nama': n.name,
-    'Tipe': n.type?.name || '',
-    'Zona': n.zone?.name || '',
-    'Produksi (L/s)': n.reading?.produksi || 0,
-    'Distribusi (L/s)': n.reading?.distribusi || 0,
-    'Billed (L/s)': n.reading?.billed || 0,
-    'Pemakaian (L/s)': n.reading?.pemakaian || 0,
-    'NRW (L/s)': n.reading?.nrw || 0,
-    'Debit Air': n.reading?.debitAir || '',
-  }));
+  while (true) {
+    const batch = await nodeRepository.findMany({
+      where,
+      include: {
+        reading: { select: { produksi: true, distribusi: true, billed: true, pemakaian: true, nrw: true, debitAir: true } },
+        type: { select: { name: true } },
+        zone: { select: { name: true } },
+      },
+      take: BATCH_SIZE,
+      skip: cursor ? 1 : 0,
+      cursor: cursor ? { id: cursor } : undefined,
+      orderBy: { id: 'asc' },
+    });
+    if (batch.length === 0) break;
+    allNodes.push(...batch);
+    cursor = batch[batch.length - 1].id;
+    if (batch.length < BATCH_SIZE) break;
+  }
 
-  const ws = XLSX.utils.json_to_sheet(rows);
-  const csv = XLSX.utils.sheet_to_csv(ws);
+  const headers = ['Node ID', 'Nama', 'Tipe', 'Zona', 'Produksi (L/s)', 'Distribusi (L/s)', 'Billed (L/s)', 'Pemakaian (L/s)', 'NRW (L/s)', 'Debit Air'];
+  const rows = allNodes.map((n) => [
+    n.nodeId,
+    n.name,
+    n.type?.name || '',
+    n.zone?.name || '',
+    n.reading?.produksi || 0,
+    n.reading?.distribusi || 0,
+    n.reading?.billed || 0,
+    n.reading?.pemakaian || 0,
+    n.reading?.nrw || 0,
+    n.reading?.debitAir || '',
+  ]);
+
+  const csvRows = [headers, ...rows];
+  const csv = csvRows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
   return csv;
 }
 
@@ -44,27 +59,47 @@ async function exportNrwHistoryToExcel(zoneId) {
     include: { zone: { select: { name: true } } },
   });
 
-  const rows = history.map((h) => ({
-    'Zona': h.zone?.name || 'Global',
-    'Period Start': h.periodStart?.toISOString().slice(0, 10) || '',
-    'Period End': h.periodEnd?.toISOString().slice(0, 10) || '',
-    'Total Produksi': h.totalProduksi,
-    'Total Distribusi': h.totalDistribusi,
-    'Total Billed': h.totalBilled,
-    'Total Pemakaian': h.totalPemakaian,
-    'Total NRW': h.totalNRW,
-    'NRW %': h.totalNRWPercent?.toFixed(2),
-    'Physical Loss': h.physicalLoss,
-    'Commercial Loss': h.commercialLoss,
-    'Method': h.calculationMethod,
-    'Computed At': h.computedAt?.toISOString() || '',
-    'Computed By': h.computedBy || '',
-  }));
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('NRW History');
 
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.json_to_sheet(rows);
-  XLSX.utils.book_append_sheet(wb, ws, 'NRW History');
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+  sheet.columns = [
+    { header: 'Zona', key: 'zone', width: 20 },
+    { header: 'Period Start', key: 'periodStart', width: 15 },
+    { header: 'Period End', key: 'periodEnd', width: 15 },
+    { header: 'Total Produksi', key: 'totalProduksi', width: 18 },
+    { header: 'Total Distribusi', key: 'totalDistribusi', width: 18 },
+    { header: 'Total Billed', key: 'totalBilled', width: 15 },
+    { header: 'Total Pemakaian', key: 'totalPemakaian', width: 18 },
+    { header: 'Total NRW', key: 'totalNRW', width: 15 },
+    { header: 'NRW %', key: 'nrwPercent', width: 10 },
+    { header: 'Physical Loss', key: 'physicalLoss', width: 15 },
+    { header: 'Commercial Loss', key: 'commercialLoss', width: 18 },
+    { header: 'Method', key: 'method', width: 15 },
+    { header: 'Computed At', key: 'computedAt', width: 20 },
+    { header: 'Computed By', key: 'computedBy', width: 15 },
+  ];
+
+  history.forEach((h) => {
+    sheet.addRow({
+      zone: h.zone?.name || 'Global',
+      periodStart: h.periodStart?.toISOString().slice(0, 10) || '',
+      periodEnd: h.periodEnd?.toISOString().slice(0, 10) || '',
+      totalProduksi: h.totalProduksi,
+      totalDistribusi: h.totalDistribusi,
+      totalBilled: h.totalBilled,
+      totalPemakaian: h.totalPemakaian,
+      totalNRW: h.totalNRW,
+      nrwPercent: h.totalNRWPercent?.toFixed(2),
+      physicalLoss: h.physicalLoss,
+      commercialLoss: h.commercialLoss,
+      method: h.calculationMethod,
+      computedAt: h.computedAt?.toISOString() || '',
+      computedBy: h.computedBy || '',
+    });
+  });
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  return buffer;
 }
 
 module.exports = { exportReadingsToCsv, exportNrwHistoryToExcel };

@@ -8,9 +8,8 @@ function AnnotationNode({ data, selected }) {
   };
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
+    <button
+      type="button"
       onClick={onClick}
       onKeyDown={handleKeyDown}
       style={{
@@ -29,7 +28,7 @@ function AnnotationNode({ data, selected }) {
       }}
     >
       Anotasi
-    </div>
+    </button>
   );
 }
 

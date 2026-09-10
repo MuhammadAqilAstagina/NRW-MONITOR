@@ -1,98 +1,84 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const { apiResponse } = require('../utils/formatters');
-const { auth: authService } = require('../services');
-const { authenticate } = require('../middleware/auth');
-const { ValidationError, UnauthorizedError } = require('../utils/errors');
+const { apiResponse } = require("../utils/formatters");
+const { auth: authService } = require("../services");
+const { authenticate, requireRole } = require("../middleware/auth");
+const { handleError } = require("../middleware/errorHandler");
 
-function handleError(res, error) {
-  if (error instanceof ValidationError) return apiResponse(res, { success: false, error: error.message, status: 400, details: error.details });
-  if (error instanceof UnauthorizedError) return apiResponse(res, { success: false, error: error.message, status: 401 });
-  console.error('Auth route error:', error);
-  return apiResponse(res, { success: false, error: error.message || 'Internal server error', status: 500 });
+const SESSION_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+
+function setSessionCookie(res, sessionId) {
+  res.cookie("sessionId", sessionId, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
+    path: "/",
+    maxAge: SESSION_MAX_AGE,
+  });
 }
 
-router.post('/login', async (req, res) => {
+router.post("/login", async (req, res) => {
   try {
     const { username, password } = req.body;
-    if (!username || !password) throw new ValidationError('username & password required');
+    if (!username || !password) throw new ValidationError("username & password required");
 
-    const { user, accessToken, refreshToken, forcePasswordChange } = await authService.login({ username, password }, req);
+    const { user, sessionId, forcePasswordChange } = await authService.login({ username, password }, req);
+    setSessionCookie(res, sessionId);
 
-    res.cookie('refreshToken', refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
-
-    apiResponse(res, { data: { user, accessToken, forcePasswordChange } });
+    apiResponse(res, { data: { user, forcePasswordChange } });
   } catch (error) {
     handleError(res, error);
   }
 });
 
-router.post('/change-password', authenticate, async (req, res) => {
+router.post("/change-password", authenticate, async (req, res) => {
   try {
     const { oldPassword, newPassword } = req.body;
-    if (!oldPassword || !newPassword) throw new ValidationError('oldPassword & newPassword required');
+    if (!oldPassword || !newPassword) throw new ValidationError("oldPassword & newPassword required");
 
-    const { user, accessToken, refreshToken } = await authService.changePassword(req.user.id, { oldPassword, newPassword });
+    const { user, sessionId } = await authService.changePassword(req.user.id, { oldPassword, newPassword });
+    setSessionCookie(res, sessionId);
 
-    res.cookie('refreshToken', refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
-
-    apiResponse(res, { data: { user, accessToken } });
+    apiResponse(res, { data: { user } });
   } catch (error) {
     handleError(res, error);
   }
 });
 
-router.post('/refresh', async (req, res) => {
+router.post("/logout", async (req, res) => {
   try {
-    const refreshToken = req.cookies?.refreshToken || req.body?.refreshToken;
-    if (!refreshToken) throw new UnauthorizedError('Refresh token required');
-
-    const { accessToken, refreshToken: newRefreshToken } = await authService.refreshAccessToken(refreshToken);
-
-    res.cookie('refreshToken', newRefreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
-
-    apiResponse(res, { data: { accessToken } });
-  } catch (error) {
-    handleError(res, error);
-  }
-});
-
-router.post('/logout', async (req, res) => {
-  try {
-    const refreshToken = req.cookies?.refreshToken || req.body?.refreshToken;
-    if (refreshToken) {
-      await authService.logout(refreshToken);
+    const sessionId = req.cookies?.sessionId;
+    if (sessionId) {
+      await authService.logout(sessionId);
     }
-    res.clearCookie('refreshToken', {
+    res.clearCookie("sessionId", {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
+      path: "/",
     });
-    apiResponse(res, { data: { message: 'Logged out' } });
+    apiResponse(res, { data: { message: "Logged out" } });
   } catch (error) {
     handleError(res, error);
   }
 });
 
-router.get('/me', authenticate, async (req, res) => {
+router.get("/me", authenticate, async (req, res) => {
   try {
     const user = await authService.getMe(req.user.id);
     apiResponse(res, { data: user });
+  } catch (error) {
+    handleError(res, error);
+  }
+});
+
+router.post("/admin/reset-password", authenticate, requireRole("ADMIN"), async (req, res) => {
+  try {
+    const { userId, newPassword } = req.body;
+    if (!userId || !newPassword) throw new ValidationError("userId & newPassword required");
+
+    const result = await authService.adminResetPassword(userId, newPassword);
+    apiResponse(res, { data: result });
   } catch (error) {
     handleError(res, error);
   }

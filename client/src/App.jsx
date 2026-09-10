@@ -7,6 +7,7 @@ import { ProtectedRoute } from './components/auth';
 import LoginPage from './components/auth/LoginPage';
 import DashboardPage from './pages/DashboardPage';
 import ChangePasswordPage from './pages/ChangePasswordPage';
+import ErrorBoundary from './components/ui/ErrorBoundary';
 
 const MonitorPage = lazy(() => import('./pages/MonitorPage'));
 const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
@@ -58,13 +59,15 @@ function AppRoutes() {
 
 function App() {
   return (
-    <AuthProvider>
-      <SocketProvider>
-        <ToastProvider>
-          <AppRoutes />
-        </ToastProvider>
-      </SocketProvider>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <SocketProvider>
+          <ToastProvider>
+            <AppRoutes />
+          </ToastProvider>
+        </SocketProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }
 

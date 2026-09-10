@@ -1,16 +1,13 @@
-const jwt = require('jsonwebtoken');
+const crypto = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const { UnauthorizedError, ValidationError, ConflictError, NotFoundError } = require('../utils/errors');
 const { user: userRepository } = require('../repositories');
 
-const ACCESS_TOKEN_SECRET = process.env.ACCESS_TOKEN_SECRET || 'nrw-access-secret-change-in-production';
-const REFRESH_TOKEN_SECRET = process.env.REFRESH_TOKEN_SECRET || 'nrw-refresh-secret-change-in-production';
-const ACCESS_TOKEN_EXPIRY = process.env.ACCESS_TOKEN_EXPIRY || '15m';
-const REFRESH_TOKEN_EXPIRY = process.env.REFRESH_TOKEN_EXPIRY || '7d';
+const SESSION_EXPIRY_DAYS = 7;
 
-const ROLE_HIERARCHY = {
-  ADMIN: 3,
-};
+function generateSessionId() {
+  return crypto.randomBytes(32).toString('hex');
+}
 
 async function hashPassword(password) {
   return bcrypt.hash(password, 12);
@@ -20,42 +17,10 @@ async function verifyPassword(password, hash) {
   return bcrypt.compare(password, hash);
 }
 
-function generateAccessToken(user) {
-  return jwt.sign(
-    { sub: user.id, username: user.username, role: user.role },
-    ACCESS_TOKEN_SECRET,
-    { expiresIn: ACCESS_TOKEN_EXPIRY }
-  );
-}
-
-function generateRefreshToken(user) {
-  return jwt.sign(
-    { sub: user.id, type: 'refresh', jti: require('crypto').randomBytes(16).toString('hex') },
-    REFRESH_TOKEN_SECRET,
-    { expiresIn: REFRESH_TOKEN_EXPIRY }
-  );
-}
-
-function verifyAccessToken(token) {
-  try {
-    return jwt.verify(token, ACCESS_TOKEN_SECRET);
-  } catch (err) {
-    throw new UnauthorizedError('Invalid or expired access token');
-  }
-}
-
-function verifyRefreshToken(token) {
-  try {
-    return jwt.verify(token, REFRESH_TOKEN_SECRET);
-  } catch (err) {
-    throw new UnauthorizedError('Invalid or expired refresh token');
-  }
-}
-
-function hasRole(userRole, requiredRole) {
-  const userLevel = ROLE_HIERARCHY[userRole] || 0;
-  const requiredLevel = ROLE_HIERARCHY[requiredRole] || 0;
-  return userLevel >= requiredLevel;
+function hasRole(userRole, ...allowedRoles) {
+  const hierarchy = { ADMIN: 3 };
+  const userLevel = hierarchy[userRole] || 0;
+  return allowedRoles.some((role) => userLevel >= (hierarchy[role] || 0));
 }
 
 async function login({ username, password }, req = {}) {
@@ -73,24 +38,43 @@ async function login({ username, password }, req = {}) {
     throw new UnauthorizedError('Invalid credentials');
   }
 
-  const accessToken = generateAccessToken(user);
-  const refreshToken = generateRefreshToken(user);
-
-  const refreshExpiry = new Date();
-  refreshExpiry.setDate(refreshExpiry.getDate() + 7);
+  const sessionId = generateSessionId();
+  const expiresAt = new Date();
+  expiresAt.setDate(expiresAt.getDate() + SESSION_EXPIRY_DAYS);
 
   const userAgent = req.headers?.['user-agent'] || null;
   const ipAddress = req.ip || req.connection?.remoteAddress || null;
 
-  await userRepository.createSession(user.id, refreshToken, refreshExpiry, userAgent, ipAddress);
+  await userRepository.createSession(user.id, sessionId, expiresAt, userAgent, ipAddress);
   await userRepository.updateLastLogin(user.id);
 
   return {
     user: sanitizeUser(user),
-    accessToken,
-    refreshToken,
+    sessionId,
     forcePasswordChange: user.isFirstLogin,
   };
+}
+
+async function validateSession(sessionId) {
+  if (!sessionId) throw new UnauthorizedError('Session ID required');
+
+  const session = await userRepository.findSessionByToken(sessionId);
+
+  if (!session) {
+    const revokedSession = await userRepository.findRevokedSession(sessionId);
+    if (revokedSession) {
+      await userRepository.revokeAllUserSessions(revokedSession.userId);
+      console.warn(`[SECURITY] Session reuse detected for user ${revokedSession.userId}. All sessions revoked.`);
+    }
+    throw new UnauthorizedError('Session not found or expired');
+  }
+
+  if (!session.user.isActive) {
+    await userRepository.revokeSession(sessionId);
+    throw new UnauthorizedError('Account is deactivated');
+  }
+
+  return session;
 }
 
 async function changePassword(userId, { oldPassword, newPassword }) {
@@ -122,48 +106,21 @@ async function changePassword(userId, { oldPassword, newPassword }) {
 
   await userRepository.revokeAllUserSessions(userId);
 
-  const accessToken = generateAccessToken(user);
-  const refreshToken = generateRefreshToken(user);
-
-  const refreshExpiry = new Date();
-  refreshExpiry.setDate(refreshExpiry.getDate() + 7);
-
-  await userRepository.createSession(user.id, refreshToken, refreshExpiry);
+  const sessionId = generateSessionId();
+  const expiresAt = new Date();
+  expiresAt.setDate(expiresAt.getDate() + SESSION_EXPIRY_DAYS);
+  await userRepository.createSession(user.id, sessionId, expiresAt);
 
   return {
     user: sanitizeUser({ ...user, isFirstLogin: false }),
-    accessToken,
-    refreshToken,
+    sessionId,
   };
 }
 
-async function refreshAccessToken(refreshToken) {
-  const payload = verifyRefreshToken(refreshToken);
-
-  const session = await userRepository.findSessionByToken(refreshToken);
-  if (!session) {
-    throw new UnauthorizedError('Session not found or revoked');
+async function logout(sessionId) {
+  if (sessionId) {
+    await userRepository.revokeSession(sessionId);
   }
-
-  const user = session.user;
-  if (!user.isActive) {
-    throw new UnauthorizedError('Account is deactivated');
-  }
-
-  const newAccessToken = generateAccessToken(user);
-  const newRefreshToken = generateRefreshToken(user);
-
-  const refreshExpiry = new Date();
-  refreshExpiry.setDate(refreshExpiry.getDate() + 7);
-
-  await userRepository.revokeSession(refreshToken);
-  await userRepository.createSession(user.id, newRefreshToken, refreshExpiry);
-
-  return { accessToken: newAccessToken, refreshToken: newRefreshToken };
-}
-
-async function logout(refreshToken) {
-  await userRepository.revokeSession(refreshToken);
   return { success: true };
 }
 
@@ -175,6 +132,29 @@ async function getMe(userId) {
   return sanitizeUser(user);
 }
 
+async function adminResetPassword(targetUserId, newPassword) {
+  if (!newPassword || newPassword.length < 6) {
+    throw new ValidationError('Password must be at least 6 characters');
+  }
+
+  const user = await userRepository.findById(targetUserId);
+  if (!user) {
+    throw new NotFoundError('User', targetUserId);
+  }
+
+  const passwordHash = await hashPassword(newPassword);
+
+  await userRepository.update(targetUserId, {
+    passwordHash,
+    isFirstLogin: true,
+    lastPasswordChangeAt: new Date(),
+  });
+
+  await userRepository.revokeAllUserSessions(targetUserId);
+
+  return { success: true, message: `Password for ${user.username} has been reset` };
+}
+
 function sanitizeUser(user) {
   const { passwordHash, sessions, ...safe } = user;
   return safe;
@@ -183,14 +163,11 @@ function sanitizeUser(user) {
 module.exports = {
   hashPassword,
   verifyPassword,
-  generateAccessToken,
-  generateRefreshToken,
-  verifyAccessToken,
-  verifyRefreshToken,
   hasRole,
   login,
+  validateSession,
   changePassword,
-  refreshAccessToken,
+  adminResetPassword,
   logout,
   getMe,
   sanitizeUser,

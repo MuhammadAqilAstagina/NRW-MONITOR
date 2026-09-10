@@ -101,9 +101,7 @@ export default function ColorSelect({ label, required, options = [], value, onCh
                   onClick={() => handleSelect(option.id)}
                   onMouseEnter={() => setHighlightIdx(idx)}
                   className={`w-full flex items-center gap-2.5 px-3 py-2 text-left text-sm cursor-pointer border-none transition-colors ${
-                    isSelected
-                      ? 'bg-primary/10 text-primary font-semibold'
-                      : (idx === highlightIdx ? 'bg-bg-hover' : 'bg-transparent text-text-primary hover:bg-bg-hover')
+                    isSelected ? 'bg-primary/10 text-primary font-semibold' : idx === highlightIdx ? 'bg-bg-hover' : 'bg-transparent text-text-primary hover:bg-bg-hover'
                   }`}
                 >
                   {renderSwatch(option)}

@@ -54,6 +54,7 @@ export default function NodeListPanel({ zoneId, selectedNodeId, onNodeSelect, on
           <div className="flex flex-col gap-1">
             {filteredNodes.map((node) => {
               const isSelected = selectedNodeId === node.id;
+              const dotColor = node.is_locked ? 'bg-[#FF9800]' : node.pumpStatus === 'OFFLINE' || node.pumpStatus === 'ERROR' ? 'bg-[#F44336]' : 'bg-[#4CAF50]';
               return (
                 <div key={node.id}
                   role="button"
@@ -68,11 +69,7 @@ export default function NodeListPanel({ zoneId, selectedNodeId, onNodeSelect, on
                   style={!isSelected ? { borderLeft: '3px solid ' + (node.type?.color || '#ccc') } : undefined}>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className={`inline-block w-2 h-2 rounded-full flex-shrink-0 ${
-                          node.is_locked ? 'bg-[#FF9800]' :
-                          (node.pumpStatus === 'OFFLINE' || node.pumpStatus === 'ERROR') ? 'bg-[#F44336]' :
-                          'bg-[#4CAF50]'
-                        }`} />
+                        <span className={`inline-block w-2 h-2 rounded-full flex-shrink-0 ${dotColor}`} />
                         <div className="text-[11px] font-semibold text-text-primary truncate">{node.nodeId || "-"} — {node.name}</div>
                       </div>
                       <div className="text-[9px] text-text-muted truncate ml-3.5">{node.type?.name || "-"}</div>

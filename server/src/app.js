@@ -27,6 +27,7 @@ const auditRouter = require('./routes/audit.routes');
 const importRouter = require('./routes/import.routes');
 const nrwCalculationRouter = require('./routes/nrwCalculation.routes');
 const exportRouter = require('./routes/export.routes');
+const sensorDevicesRouter = require('./routes/sensorDevices.routes');
 
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
 
@@ -51,6 +52,14 @@ const limiter = rateLimit({
 });
 app.use('/api', limiter);
 
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: 'Terlalu banyak percobaan login, coba lagi nanti.' },
+});
+
 app.use(cors({ origin: CLIENT_URL, credentials: true }));
 app.use(express.json({ limit: '10kb' }));
 app.use(cookieParser());
@@ -62,6 +71,7 @@ app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
 }));
 
 // Public auth routes
+app.use('/api/auth/login', loginLimiter);
 app.use('/api/auth', authRouter);
 
 // Public read endpoints - optional auth for telemetry context
@@ -79,6 +89,7 @@ app.use('/api/audit', auditRouter);
 app.use('/api/import', importRouter);
 app.use('/api/nrw-calculations', optionalAuth, nrwCalculationRouter);
 app.use('/api/export', exportRouter);
+app.use('/api/sensor-devices', sensorDevicesRouter);
 
 // Protected write endpoints will have requireRole applied in their route files
 
@@ -86,8 +97,7 @@ app.get('/api/health', async (req, res) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
     res.json({ status: 'ok', database: 'UP', timestamp: new Date().toISOString() });
-  } catch (error) {
-    // Database query failed; return DOWN status without exposing error details
+  } catch {
     res.json({ status: 'ok', database: 'DOWN', timestamp: new Date().toISOString() });
   }
 });

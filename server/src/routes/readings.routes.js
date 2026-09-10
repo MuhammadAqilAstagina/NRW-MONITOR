@@ -2,19 +2,12 @@ const express = require('express');
 const router = express.Router();
 const { apiResponse } = require('../utils/formatters');
 const { reading: readingService } = require('../services');
-const { NotFoundError, ValidationError } = require('../utils/errors');
 const { requireRole } = require('../middleware/auth');
+const { handleError } = require('../middleware/errorHandler');
 const { node: nodeRepository } = require('../repositories');
 
 function getActorId(req) {
   return req.user?.id || 'ANONYMOUS';
-}
-
-function handleError(res, error) {
-  if (error instanceof NotFoundError) return apiResponse(res, { success: false, error: error.message, status: 404 });
-  if (error instanceof ValidationError) return apiResponse(res, { success: false, error: error.message, status: 400 });
-  console.error('Reading route error:', error);
-  return apiResponse(res, { success: false, error: error.message || 'Internal server error', status: 500 });
 }
 
 router.get('/:nodeId', async (req, res) => {

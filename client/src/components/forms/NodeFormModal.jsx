@@ -130,7 +130,10 @@ export default function NodeFormModal({ node, nodeTypes, meterTypes = [], active
     catch (error) { setServerError(error.message); }
   };
 
-  const title = isEdit ? 'Edit Node' : (step === 1 ? 'Tambah Node Baru' : (step === 2 ? 'Pilih Koneksi' : 'Detail Koneksi'));
+  const stepLabels = { 1: 'Tambah Node Baru', 2: 'Pilih Koneksi', 3: 'Detail Koneksi' };
+  const title = isEdit ? 'Edit Node' : stepLabels[step];
+
+  const submitLabel = isEdit ? 'Simpan' : isFirstNodeInZone ? 'Tambah' : 'Berikutnya';
 
   return (
     <Modal isOpen={true} onClose={onClose} title={title} width="sm">
@@ -180,8 +183,8 @@ export default function NodeFormModal({ node, nodeTypes, meterTypes = [], active
           <Input label="Kode Scada" value={form.scadaCode} onChange={(e) => handleChange('scadaCode', e.target.value)} placeholder="mis. 70033" />
 
           <div>
-            <label className="text-[10px] font-semibold text-text-muted mb-1 block">Data Mode</label>
-            <select value={form.dataMode} onChange={(e) => handleChange('dataMode', e.target.value)} className="input-base text-xs w-full">
+            <label htmlFor="node-data-mode" className="text-[10px] font-semibold text-text-muted mb-1 block">Data Mode</label>
+            <select id="node-data-mode" value={form.dataMode} onChange={(e) => handleChange('dataMode', e.target.value)} className="input-base text-xs w-full">
               <option value="AUTO">AUTO</option>
               <option value="HYBRID">HYBRID</option>
               <option value="MANUAL">MANUAL</option>
@@ -190,7 +193,7 @@ export default function NodeFormModal({ node, nodeTypes, meterTypes = [], active
 
           <div className="flex gap-2 pt-3 border-t border-border">
             <Button type="submit" variant="primary" className="flex-1" disabled={submitting}>
-              {submitting ? 'Menyimpan...' : (isEdit ? 'Simpan' : (isFirstNodeInZone ? 'Tambah' : 'Berikutnya'))}
+              {submitting ? 'Menyimpan...' : submitLabel}
             </Button>
             {isEdit && (
               <Button type="button" variant="danger" onClick={handleDelete}>Hapus</Button>

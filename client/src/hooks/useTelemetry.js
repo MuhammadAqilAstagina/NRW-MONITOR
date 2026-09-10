@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import api from '../api/axios';
 
-export function useTelemetryAggregates(nodeId, period = 'HOURLY', startDate, endDate) {
+export function useTelemetryAggregates(nodeId, startDate, endDate, period = 'HOURLY') {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -28,7 +28,7 @@ export function useTelemetryAggregates(nodeId, period = 'HOURLY', startDate, end
   return { data, loading, error, refetch: fetchData };
 }
 
-export function useTelemetryHistory(nodeId, limit = 100, startDate, endDate) {
+export function useTelemetryHistory(nodeId, startDate, endDate, limit = 100) {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);

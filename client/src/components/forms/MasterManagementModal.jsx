@@ -156,7 +156,7 @@ function NodeTypeForm({ item, onError, onSaved, onCancel }) {
       <Input label="Deskripsi" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Opsional" />
       <div className="flex gap-1.5 mt-3">
         <Button type="submit" variant="primary" className="flex-1" disabled={submitting}>
-          {submitting ? '...' : (item ? 'Simpan' : 'Tambah')}
+          {submitting ? '...' : item ? 'Simpan' : 'Tambah'}
         </Button>
         <Button type="button" variant="secondary" onClick={onCancel}>Batal</Button>
       </div>
@@ -208,7 +208,7 @@ function MeterTypeForm({ item, onError, onSaved, onCancel }) {
       </div>
       <div className="flex gap-1.5 mt-3">
         <Button type="submit" variant="primary" className="flex-1" disabled={submitting}>
-          {submitting ? '...' : (item ? 'Simpan' : 'Tambah')}
+          {submitting ? '...' : item ? 'Simpan' : 'Tambah'}
         </Button>
         <Button type="button" variant="secondary" onClick={onCancel}>Batal</Button>
       </div>

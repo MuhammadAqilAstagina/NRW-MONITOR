@@ -1,6 +1,8 @@
 const BaseRepository = require('./base.repository');
 const prisma = require('../lib/prisma');
 
+const numOrNull = (v) => v !== undefined ? Number(v) : null;
+
 class TelemetryRepository extends BaseRepository {
   constructor() {
     super('telemetryLog');
@@ -12,14 +14,14 @@ class TelemetryRepository extends BaseRepository {
       data: {
         node: { connect: { id: Number(nodeId) } },
         sensorDevice: { connect: { id: Number(sensorDeviceId) } },
-        flowRate: flowRate !== undefined ? Number(flowRate) : null,
-        pressure: pressure !== undefined ? Number(pressure) : null,
-        temperature: temperature !== undefined ? Number(temperature) : null,
-        batteryLevel: batteryLevel !== undefined ? Number(batteryLevel) : null,
-        signalStrength: signalStrength !== undefined ? Number(signalStrength) : null,
+        flowRate: numOrNull(flowRate),
+        pressure: numOrNull(pressure),
+        temperature: numOrNull(temperature),
+        batteryLevel: numOrNull(batteryLevel),
+        signalStrength: numOrNull(signalStrength),
         quality: quality || 'GOOD',
         pumpStatus: pumpStatus || 'OFF',
-        valvePosition: valvePosition !== undefined ? Number(valvePosition) : null,
+        valvePosition: numOrNull(valvePosition),
         source: source || 'HTTP',
         rawPayload: rawPayload || null,
         recordedAt: new Date(),
@@ -75,6 +77,18 @@ class TelemetryRepository extends BaseRepository {
   async upsertAggregate(data) {
     const { nodeId, period, periodStart, periodEnd, avgFlowRate, minFlowRate, maxFlowRate, avgPressure, minPressure, maxPressure, totalVolume, uptimePct, sampleCount } = data;
     
+    const aggregateData = {
+      avgFlowRate: numOrNull(avgFlowRate),
+      minFlowRate: numOrNull(minFlowRate),
+      maxFlowRate: numOrNull(maxFlowRate),
+      avgPressure: numOrNull(avgPressure),
+      minPressure: numOrNull(minPressure),
+      maxPressure: numOrNull(maxPressure),
+      totalVolume: numOrNull(totalVolume),
+      uptimePct: numOrNull(uptimePct),
+      sampleCount: numOrNull(sampleCount) ?? 0,
+    };
+
     return prisma.telemetryAggregate.upsert({
       where: {
         nodeId_period_periodStart: {
@@ -83,31 +97,13 @@ class TelemetryRepository extends BaseRepository {
           periodStart: new Date(periodStart),
         },
       },
-      update: {
-        avgFlowRate: avgFlowRate !== undefined ? Number(avgFlowRate) : null,
-        minFlowRate: minFlowRate !== undefined ? Number(minFlowRate) : null,
-        maxFlowRate: maxFlowRate !== undefined ? Number(maxFlowRate) : null,
-        avgPressure: avgPressure !== undefined ? Number(avgPressure) : null,
-        minPressure: minPressure !== undefined ? Number(minPressure) : null,
-        maxPressure: maxPressure !== undefined ? Number(maxPressure) : null,
-        totalVolume: totalVolume !== undefined ? Number(totalVolume) : null,
-        uptimePct: uptimePct !== undefined ? Number(uptimePct) : null,
-        sampleCount: sampleCount !== undefined ? Number(sampleCount) : 0,
-      },
+      update: aggregateData,
       create: {
         nodeId: Number(nodeId),
         period: String(period),
         periodStart: new Date(periodStart),
         periodEnd: new Date(periodEnd),
-        avgFlowRate: avgFlowRate !== undefined ? Number(avgFlowRate) : null,
-        minFlowRate: minFlowRate !== undefined ? Number(minFlowRate) : null,
-        maxFlowRate: maxFlowRate !== undefined ? Number(maxFlowRate) : null,
-        avgPressure: avgPressure !== undefined ? Number(avgPressure) : null,
-        minPressure: minPressure !== undefined ? Number(minPressure) : null,
-        maxPressure: maxPressure !== undefined ? Number(maxPressure) : null,
-        totalVolume: totalVolume !== undefined ? Number(totalVolume) : null,
-        uptimePct: uptimePct !== undefined ? Number(uptimePct) : null,
-        sampleCount: sampleCount !== undefined ? Number(sampleCount) : 0,
+        ...aggregateData,
       },
     });
   }

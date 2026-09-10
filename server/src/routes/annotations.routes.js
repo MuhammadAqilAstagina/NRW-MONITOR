@@ -3,11 +3,7 @@ const router = express.Router();
 const { apiResponse } = require('../utils/formatters');
 const { annotation: annotationService } = require('../services');
 const { requireRole } = require('../middleware/auth');
-
-function handleError(res, error) {
-  console.error('Annotation route error:', error);
-  return apiResponse(res, { success: false, error: error.message || 'Internal server error', status: 500 });
-}
+const { handleError } = require('../middleware/errorHandler');
 
 router.get('/', async (req, res) => {
   try {

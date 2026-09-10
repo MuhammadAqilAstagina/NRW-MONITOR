@@ -11,7 +11,8 @@ class AppError extends Error {
 
 class NotFoundError extends AppError {
   constructor(resource = 'Resource', id = null) {
-    super(`${resource} not found${id ? ` (id: ${id})` : ''}`, 404, 'NOT_FOUND', { resource, id });
+    const idSuffix = id ? ` (id: ${id})` : '';
+    super(`${resource} not found${idSuffix}`, 404, 'NOT_FOUND', { resource, id });
   }
 }
 

@@ -34,8 +34,8 @@ export default function NrwDonutChart({ total = 0, consumed = 0, height = 220, t
             paddingAngle={2}
             dataKey="value"
           >
-            {data.map((_, i) => (
-              <Cell key={i} fill={COLORS[i]} />
+            {data.map((entry, i) => (
+              <Cell key={entry.name} fill={COLORS[i]} />
             ))}
           </Pie>
           <Tooltip

@@ -6,6 +6,7 @@ const telemetryRepository = require('./telemetry.repository');
 const userRepository = require('./user.repository');
 const auditRepository = require('./audit.repository');
 const nrwCalculationRepository = require('./nrwCalculation.repository');
+const sensorDeviceRepository = require('./sensorDevice.repository');
 
 module.exports = {
   node: nodeRepository,
@@ -16,4 +17,5 @@ module.exports = {
   user: userRepository,
   audit: auditRepository,
   nrwCalculation: nrwCalculationRepository,
+  sensorDevice: sensorDeviceRepository,
 };

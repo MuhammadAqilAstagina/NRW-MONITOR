@@ -32,6 +32,7 @@ integration/
 # Logs
 *.log
 logs/
+sonar-report.json
 
 # OS
 .DS_Store
@@ -41,3 +42,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.sw?
+
+# Docker
+docker-compose.override.yml

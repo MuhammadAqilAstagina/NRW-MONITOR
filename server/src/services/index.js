@@ -9,6 +9,7 @@ const positionService = require('./position.service');
 const nodeTypeService = require('./nodeType.service');
 const meterTypeService = require('./meterType.service');
 const calculationService = require('./calculation.service');
+const sensorDeviceService = require('./sensorDevice.service');
 
 module.exports = {
   node: nodeService,
@@ -22,4 +23,5 @@ module.exports = {
   nodeType: nodeTypeService,
   meterType: meterTypeService,
   calculation: calculationService,
+  sensorDevice: sensorDeviceService,
 };

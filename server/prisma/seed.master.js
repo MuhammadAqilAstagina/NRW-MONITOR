@@ -1,5 +1,5 @@
 const { PrismaClient } = require('@prisma/client');
-const crypto = require('crypto');
+const crypto = require('node:crypto');
 const prisma = new PrismaClient();
 
 const ZONES = [
@@ -104,10 +104,7 @@ const API_TOKENS = [
   { name: 'Dashboard-ReadOnly', scopes: ['telemetry:read', 'nodes:read', 'readings:read'], allowedZones: [] },
 ];
 
-async function seedMaster() {
-  console.log('🌱 Seeding master data...');
-
-  // 1. Zones + DMA Config
+async function seedZones() {
   const zones = [];
   for (const z of ZONES) {
     const zone = await prisma.zone.upsert({
@@ -116,7 +113,6 @@ async function seedMaster() {
       create: { code: z.code, name: z.name, description: z.desc },
     });
     zones.push(zone);
-
     await prisma.dmaConfig.upsert({
       where: { zoneId: zone.id },
       update: { targetNRW: 22.0, minPressure: 1.5, maxPressure: 5.5, operatingHoursStart: 6, operatingHoursEnd: 22, alertFlowMin: 10, alertFlowMax: 150, alertPressureMin: 1.0, alertPressureMax: 6.0 },
@@ -124,8 +120,10 @@ async function seedMaster() {
     });
   }
   console.log(`  ✅ ${zones.length} zones + DMA configs`);
+  return zones;
+}
 
-  // 2. Node Types
+async function seedNodeTypes() {
   const nodeTypes = [];
   for (const nt of NODE_TYPES) {
     const type = await prisma.nodeType.upsert({
@@ -136,8 +134,10 @@ async function seedMaster() {
     nodeTypes.push(type);
   }
   console.log(`  ✅ ${nodeTypes.length} node types`);
+  return nodeTypes;
+}
 
-  // 3. Meter Types
+async function seedMeterTypes() {
   const meterTypes = [];
   for (const mt of METER_TYPES) {
     const type = await prisma.meterType.upsert({
@@ -148,8 +148,18 @@ async function seedMaster() {
     meterTypes.push(type);
   }
   console.log(`  ✅ ${meterTypes.length} meter types`);
+  return meterTypes;
+}
 
-  // 4. Nodes
+function calcNodePos(nd, posCounter) {
+  const key = nd.typeCode.toLowerCase();
+  const posX = posCounter[key] || (500 + Math.random() * 400);
+  const posY = 100 + Math.random() * 500;
+  posCounter[key] = (posCounter[key] || 500) + 150;
+  return { posX, posY };
+}
+
+async function seedNodes(nodeTypes, meterTypes, zones) {
   const createdNodes = [];
   const posCounter = { src: 50, ps: 200, res: 350, irs: 500, dma: 700, dmz: 900 };
   for (const nd of NODES_DATA) {
@@ -158,10 +168,7 @@ async function seedMaster() {
     const zone = zones.find(z => z.code === nd.zoneCode);
     if (!type || !zone) continue;
 
-    const posX = posCounter[nd.typeCode.toLowerCase()] || (500 + Math.random() * 400);
-    const posY = 100 + Math.random() * 500;
-    posCounter[nd.typeCode.toLowerCase()] = (posCounter[nd.typeCode.toLowerCase()] || 500) + 150;
-
+    const { posX, posY } = calcNodePos(nd, posCounter);
     const node = await prisma.node.upsert({
       where: { nodeId: nd.nodeId },
       update: {
@@ -185,8 +192,10 @@ async function seedMaster() {
     createdNodes.push(node);
   }
   console.log(`  ✅ ${createdNodes.length} nodes`);
+  return createdNodes;
+}
 
-  // 5. Edges
+async function seedEdges(createdNodes) {
   const find = (nodeId) => createdNodes.find(n => n.nodeId === nodeId);
   let edgeCount = 0;
   for (const [fromId, toId, label, capacity, length, material] of EDGES_DATA) {
@@ -201,8 +210,10 @@ async function seedMaster() {
     }
   }
   console.log(`  ✅ ${edgeCount} edges`);
+  return edgeCount;
+}
 
-  // 6. Sensor Devices
+async function seedSensors(createdNodes) {
   const nodesWithMeter = createdNodes.filter(n => n.meterTypeId);
   let sensorCount = 0;
   for (const node of nodesWithMeter) {
@@ -222,8 +233,10 @@ async function seedMaster() {
     sensorCount++;
   }
   console.log(`  ✅ ${sensorCount} sensor devices`);
+  return sensorCount;
+}
 
-  // 7. API Tokens
+async function seedApiTokens() {
   let tokenCount = 0;
   for (const t of API_TOKENS) {
     const shortName = t.name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16);
@@ -239,26 +252,29 @@ async function seedMaster() {
     tokenCount++;
   }
   console.log(`  ✅ ${tokenCount} API tokens`);
+  return tokenCount;
+}
 
-  // 8. Initial Manual Readings (30 hari, operator Budi)
-  const dmaNodes = createdNodes.filter((n, i) => {
+const OPERATORS = [
+  { id: 'OP-001', name: 'Budi Santoso' },
+  { id: 'OP-002', name: 'Siti Rahmawati' },
+  { id: 'OP-003', name: 'Ahmad Fauzi' },
+];
+
+async function seedManualReadings(createdNodes) {
+  const dmaNodes = createdNodes.filter((n) => {
     const nd = NODES_DATA.find(d => d.nodeId === n.nodeId);
     return nd && (nd.typeCode === 'DMA' || nd.typeCode === 'DM');
   });
   let manualCount = 0;
-  const operators = [
-    { id: 'OP-001', name: 'Budi Santoso' },
-    { id: 'OP-002', name: 'Siti Rahmawati' },
-    { id: 'OP-003', name: 'Ahmad Fauzi' },
-  ];
   for (const node of dmaNodes) {
     const nd = NODES_DATA.find(d => d.nodeId === node.nodeId);
-    const baseFlow = node.flowMeter || (nd && nd.typeCode === 'DMA' ? 5 : 2);
+    const baseFlow = node.flowMeter || (nd?.typeCode === 'DMA' ? 5 : 2);
     for (let d = 29; d >= 0; d--) {
       const date = new Date();
       date.setDate(date.getDate() - d);
       const variation = 0.8 + Math.random() * 0.4;
-      const op = operators[Math.floor(Math.random() * operators.length)];
+      const op = OPERATORS[Math.floor(Math.random() * OPERATORS.length)];
       await prisma.manualReading.create({
         data: {
           nodeId: node.id, operatorId: op.id, operatorName: op.name,
@@ -272,8 +288,21 @@ async function seedMaster() {
     }
   }
   console.log(`  ✅ ${manualCount} manual readings`);
+  return manualCount;
+}
 
-  // 9. Initial Audit Log
+async function seedMaster() {
+  console.log('🌱 Seeding master data...');
+
+  const zones = await seedZones();
+  const nodeTypes = await seedNodeTypes();
+  const meterTypes = await seedMeterTypes();
+  const createdNodes = await seedNodes(nodeTypes, meterTypes, zones);
+  const edgeCount = await seedEdges(createdNodes);
+  const sensorCount = await seedSensors(createdNodes);
+  const tokenCount = await seedApiTokens();
+  const manualCount = await seedManualReadings(createdNodes);
+
   await prisma.auditLog.create({
     data: {
       entityType: 'SYSTEM', entityId: 'SEED', action: 'INIT',

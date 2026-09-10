@@ -11,7 +11,7 @@ export default function CsvImportModal({ onClose, onImported }) {
   const fileInputRef = useRef(null);
   const { showToast } = useToast();
 
-  function handleFileChange(e) {
+  async function handleFileChange(e) {
     const selected = e.target.files?.[0];
     if (!selected) return;
     if (!selected.name.endsWith('.csv')) {
@@ -21,17 +21,14 @@ export default function CsvImportModal({ onClose, onImported }) {
     setFile(selected);
     setResult(null);
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const lines = event.target.result.split('\n').slice(0, 6);
-      const headers = lines[0]?.split(',').map((h) => h.trim()) || [];
-      const rows = lines.slice(1).filter((l) => l.trim()).map((line) => {
-        const values = line.split(',');
-        return headers.reduce((obj, h, i) => { obj[h] = values[i]?.trim() || ''; return obj; }, {});
-      });
-      setPreview(rows);
-    };
-    reader.readAsText(selected);
+    const text = await selected.text();
+    const lines = text.split('\n').slice(0, 6);
+    const headers = lines[0]?.split(',').map((h) => h.trim()) || [];
+    const rows = lines.slice(1).filter((l) => l.trim()).map((line) => {
+      const values = line.split(',');
+      return headers.reduce((obj, h, i) => { obj[h] = values[i]?.trim() || ''; return obj; }, {});
+    });
+    setPreview(rows);
   }
 
   async function handleImport() {
@@ -62,7 +59,13 @@ export default function CsvImportModal({ onClose, onImported }) {
           <p>Contoh: <code>NODE-001,Intake Cikalong,1,,0,12.5,SCADA-001</code></p>
         </div>
 
-        <div className="border-2 border-dashed border-border rounded-lg p-6 text-center cursor-pointer hover:border-primary transition-colors" onClick={() => fileInputRef.current?.click()}>
+        <div
+          role="button"
+          tabIndex={0}
+          className="border-2 border-dashed border-border rounded-lg p-6 text-center cursor-pointer hover:border-primary transition-colors"
+          onClick={() => fileInputRef.current?.click()}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current?.click(); } }}
+        >
           <input ref={fileInputRef} type="file" accept=".csv" onChange={handleFileChange} className="hidden" />
           {file ? (
             <div>
@@ -87,10 +90,10 @@ export default function CsvImportModal({ onClose, onImported }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {preview.map((row, i) => (
-                    <tr key={i} className="border-b border-border-light">
-                      {Object.values(row).map((v, j) => (
-                        <td key={j} className="px-2 py-1 text-text-primary">{v}</td>
+                {preview.map((row, i) => (
+                  <tr key={row.nodeId || `row-${i}`} className="border-b border-border-light">
+                    {Object.values(row).map((v, j) => (
+                      <td key={`${row.nodeId || i}-${j}`} className="px-2 py-1 text-text-primary">{v}</td>
                       ))}
                     </tr>
                   ))}
@@ -105,8 +108,8 @@ export default function CsvImportModal({ onClose, onImported }) {
             <p className="font-semibold mb-1">Total: {result.total} | Dibuat: {result.created} | Dilewati: {result.skipped}</p>
             {result.errors?.length > 0 && (
               <div className="mt-2 max-h-24 overflow-y-auto">
-                {result.errors.map((e, i) => (
-                  <p key={i} className="text-red-600">Baris {e.row}: {e.message}</p>
+                {result.errors.map((e) => (
+                  <p key={`err-${e.row}`} className="text-red-600">Baris {e.row}: {e.message}</p>
                 ))}
               </div>
             )}

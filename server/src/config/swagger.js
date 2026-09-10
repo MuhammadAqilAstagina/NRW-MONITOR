@@ -240,7 +240,7 @@ const options = {
           type: 'object',
           properties: {
             user: { $ref: '#/components/schemas/User' },
-            accessToken: { type: 'string' },
+            forcePasswordChange: { type: 'boolean' },
           },
         },
         Error: {

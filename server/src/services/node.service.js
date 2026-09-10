@@ -46,35 +46,40 @@ async function createNode(data, actorId) {
     if (!meterType) throw new NotFoundError('MeterType', meterTypeId);
   }
 
-  const node = await nodeRepository.create({
-    nodeId,
-    name,
-    typeId: Number(typeId),
-    meterTypeId: meterTypeId ? Number(meterTypeId) : null,
-    meterTypeValue: parseFloatOrNull(meterTypeValue),
-    zoneId: zoneId ? Number(zoneId) : null,
-    location: location || null,
-    description: description || null,
-    sr: parseFloatOrNull(sr),
-    flowMeter: parseFloatOrNull(flowMeter),
-    scadaCode: scadaCode || null,
-    posX: parseFloatOrNull(posX) || 0,
-    posY: parseFloatOrNull(posY) || 0,
-    dataMode: dataMode || 'AUTO',
-  }, {
-    include: { type: true, meterType: true, zone: true },
-  });
+  const node = await prisma.$transaction(async (tx) => {
+    const created = await tx.node.create({
+      data: {
+        nodeId,
+        name,
+        typeId: Number(typeId),
+        meterTypeId: meterTypeId ? Number(meterTypeId) : null,
+        meterTypeValue: parseFloatOrNull(meterTypeValue),
+        zoneId: zoneId ? Number(zoneId) : null,
+        location: location || null,
+        description: description || null,
+        sr: parseFloatOrNull(sr),
+        flowMeter: parseFloatOrNull(flowMeter),
+        scadaCode: scadaCode || null,
+        posX: parseFloatOrNull(posX) || 0,
+        posY: parseFloatOrNull(posY) || 0,
+        dataMode: dataMode || 'AUTO',
+      },
+      include: { type: true, meterType: true, zone: true },
+    });
 
-  const now = new Date();
-  await prisma.reading.create({
-    data: {
-      nodeId: node.id,
-      periodStart: now,
-      periodEnd: now,
-      produksi: 0,
-      distribusi: 0,
-      billed: 0,
-    },
+    const now = new Date();
+    await tx.reading.create({
+      data: {
+        nodeId: created.id,
+        periodStart: now,
+        periodEnd: now,
+        produksi: 0,
+        distribusi: 0,
+        billed: 0,
+      },
+    });
+
+    return created;
   });
 
   await auditRepository.log({
@@ -88,21 +93,10 @@ async function createNode(data, actorId) {
   return node;
 }
 
-async function updateNode(id, data, actorId) {
-  const existing = await nodeRepository.findById(id);
-  if (!existing) throw new NotFoundError('Node', id);
-
+function buildNodeUpdateData(data) {
   const { nodeId, name, typeId, meterTypeId, meterTypeValue, zoneId, location, description, sr, flowMeter, scadaCode, dataMode } = data;
-
   const updateData = {};
-  if (nodeId !== undefined) {
-    if (!nodeId) throw new ValidationError('nodeId cannot be empty');
-    const existingNodeId = await nodeRepository.findByNodeId(nodeId);
-    if (existingNodeId && existingNodeId.id !== Number(id)) {
-      throw new ConflictError('Node ID already exists');
-    }
-    updateData.nodeId = nodeId;
-  }
+  if (nodeId !== undefined) updateData.nodeId = nodeId;
   if (name !== undefined) updateData.name = name;
   if (typeId !== undefined) updateData.typeId = Number(typeId);
   if (meterTypeId !== undefined) updateData.meterTypeId = meterTypeId ? Number(meterTypeId) : null;
@@ -113,10 +107,28 @@ async function updateNode(id, data, actorId) {
   if (sr !== undefined) updateData.sr = parseFloatOrNull(sr);
   if (flowMeter !== undefined) updateData.flowMeter = parseFloatOrNull(flowMeter);
   if (scadaCode !== undefined) updateData.scadaCode = scadaCode || null;
-  if (dataMode !== undefined) {
-    if (!['AUTO', 'HYBRID', 'MANUAL'].includes(dataMode)) throw new ValidationError('dataMode must be AUTO, HYBRID, or MANUAL');
-    updateData.dataMode = dataMode;
+  if (dataMode !== undefined) updateData.dataMode = dataMode;
+  return updateData;
+}
+
+async function updateNode(id, data, actorId) {
+  const existing = await nodeRepository.findById(id);
+  if (!existing) throw new NotFoundError('Node', id);
+
+  const { nodeId, dataMode } = data;
+
+  if (nodeId !== undefined) {
+    if (!nodeId) throw new ValidationError('nodeId cannot be empty');
+    const existingNodeId = await nodeRepository.findByNodeId(nodeId);
+    if (existingNodeId && existingNodeId.id !== Number(id)) {
+      throw new ConflictError('Node ID already exists');
+    }
   }
+  if (dataMode !== undefined && !['AUTO', 'HYBRID', 'MANUAL'].includes(dataMode)) {
+    throw new ValidationError('dataMode must be AUTO, HYBRID, or MANUAL');
+  }
+
+  const updateData = buildNodeUpdateData(data);
 
   const node = await nodeRepository.update(id, updateData, {
     include: { type: true, meterType: true, zone: true },
@@ -247,6 +259,26 @@ async function refreshNode(id, actorId) {
   return updated;
 }
 
+async function refreshOfflineNodes(actorId) {
+  const result = await prisma.node.updateMany({
+    where: { pumpStatus: { in: ['OFFLINE', 'ERROR'] } },
+    data: { pumpStatus: 'ON' },
+  });
+
+  if (result.count > 0) {
+    await auditRepository.log({
+      entityType: 'Node',
+      entityId: 'BATCH',
+      action: 'REFRESH',
+      oldData: { pumpStatus: 'OFFLINE/ERROR' },
+      newData: { pumpStatus: 'ON', count: result.count },
+      actorId: String(actorId || 'SYSTEM'),
+    });
+  }
+
+  return { count: result.count };
+}
+
 module.exports = {
   getNodes,
   getNodeById,
@@ -258,4 +290,5 @@ module.exports = {
   updatePositions,
   updateScadaCode,
   refreshNode,
+  refreshOfflineNodes,
 };

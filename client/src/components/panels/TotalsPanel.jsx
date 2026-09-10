@@ -1,24 +1,29 @@
 import { useThresholdStatus } from '../../hooks/useThresholdStatus';
-import ThresholdBadge from '../ui/ThresholdBadge';
 
-export default function TotalsPanel({ totals, loading, zoneId, refetch, nrw }) {
+export default function TotalsPanel({ totals, loading, zoneId, refetch: _refetch, nrw }) {
   const { status: threshold } = useThresholdStatus(zoneId);
 
   const statCard = (label, value, unit = "", colorClass = "text-primary", opts = {}) => {
-    const displayValue = typeof value === "number"
-      ? (Number.isInteger(value) ? value : value.toFixed(2))
-      : value;
+    let displayValue;
+    if (typeof value === "number") {
+      displayValue = Number.isInteger(value) ? value : value.toFixed(2);
+    } else {
+      displayValue = value;
+    }
+    const colorKey = colorClass.replace("text-", "");
+    const bgFallback = `color-mix(in srgb, var(--color-${colorKey}) 10%, transparent)`;
+    const borderFallback = `color-mix(in srgb, var(--color-${colorKey}) 25%, transparent)`;
     return (
       <div
         className="rounded-lg p-2.5 w-full"
         style={{
-          background: opts.bgColor || `color-mix(in srgb, var(--color-${colorClass.replace("text-", "")}) 10%, transparent)`,
-          border: `1px solid ${opts.borderColor || `color-mix(in srgb, var(--color-${colorClass.replace("text-", "")}) 25%, transparent)`}`,
+          background: opts.bgColor || bgFallback,
+          border: `1px solid ${opts.borderColor || borderFallback}`,
         }}
       >
         <div className="flex items-center justify-between mb-0.5">
           <div className="text-[10px] text-text-muted">{label}</div>
-          {opts.badge && opts.badge}
+          {opts.badge}
         </div>
         <div className={`text-sm font-bold ${colorClass}`}>
           {displayValue}
@@ -41,6 +46,13 @@ export default function TotalsPanel({ totals, loading, zoneId, refetch, nrw }) {
   const rasioColor = isAboveTarget ? 'text-error' : 'text-purple';
   const rasioBg = isAboveTarget ? 'rgba(211, 47, 47, 0.12)' : undefined;
   const rasioBorder = isAboveTarget ? 'rgba(211, 47, 47, 0.3)' : undefined;
+
+  let rasioBadge = null;
+  if (isAboveTarget) {
+    rasioBadge = <span style={{ fontSize: 9, color: 'var(--color-error)' }}>↑ Target {targetNRW}%</span>;
+  } else if (targetNRW != null) {
+    rasioBadge = <span style={{ fontSize: 9, color: 'var(--text-muted)' }}>Target {targetNRW}%</span>;
+  }
 
   return (
     <>
@@ -65,11 +77,7 @@ export default function TotalsPanel({ totals, loading, zoneId, refetch, nrw }) {
           {statCard("Rasio", rasio, "%", rasioColor, {
             bgColor: rasioBg,
             borderColor: rasioBorder,
-            badge: isAboveTarget ? (
-              <span style={{ fontSize: 9, color: 'var(--color-error)' }}>↑ Target {targetNRW}%</span>
-            ) : targetNRW != null ? (
-              <span style={{ fontSize: 9, color: 'var(--text-muted)' }}>Target {targetNRW}%</span>
-            ) : null,
+            badge: rasioBadge,
           })}
         </div>
       </div>

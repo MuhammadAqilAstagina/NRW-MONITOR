@@ -1,12 +1,10 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import api from "../api/axios";
 import { useTotals, useZones } from "../hooks";
 import { useNodes } from "../hooks/useNodes";
 import { useTelemetryAggregates } from "../hooks/useTelemetry";
 import { useNrwHistory, useComputeNrw } from "../hooks/useNrwCalculation";
-import { TrendLineChart } from "../components/charts";
-import { MetricBarChart } from "../components/charts";
-import { NrwDonutChart } from "../components/charts";
+import { TrendLineChart, MetricBarChart, NrwDonutChart } from "../components/charts";
 import DateRangePicker from "../components/ui/DateRangePicker";
 import { Button } from "../components/ui";
 
@@ -112,7 +110,7 @@ function FlowTab({ nodes }) {
   });
   const [period, setPeriod] = useState('HOURLY');
 
-  const { data, loading } = useTelemetryAggregates(selectedNode, period, dateRange.start, dateRange.end);
+  const { data, loading } = useTelemetryAggregates(selectedNode, dateRange.start, dateRange.end, period);
 
   const chartData = useMemo(() => {
     return [...data].reverse().map((d) => ({
@@ -195,7 +193,7 @@ function PressureTab({ nodes }) {
   });
   const [period, setPeriod] = useState('HOURLY');
 
-  const { data, loading } = useTelemetryAggregates(selectedNode, period, dateRange.start, dateRange.end);
+  const { data, loading } = useTelemetryAggregates(selectedNode, dateRange.start, dateRange.end, period);
 
   const chartData = useMemo(() => {
     return [...data].reverse().map((d) => ({
@@ -280,9 +278,15 @@ const TABS = [
 export default function AnalyticsPage() {
   const [activeTab, setActiveTab] = useState('overview');
   const [activeZoneId] = useState(() => localStorage.getItem("activeZoneId") || "");
+  const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "light");
   const { totals } = useTotals(activeZoneId);
   const { zones } = useZones();
   const { nodes } = useNodes(activeZoneId);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("theme", theme);
+  }, [theme]);
 
   const nodesFromTotals = useMemo(() => {
     if (!totals?.perType) return [];
@@ -320,6 +324,13 @@ export default function AnalyticsPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+              className="w-10 h-10 flex items-center justify-center rounded-lg cursor-pointer border-none bg-bg-card text-text-muted hover:bg-bg-hover hover:text-text-secondary transition-colors"
+              title="Toggle Theme"
+            >
+              <span className="text-lg">{theme === "light" ? "🌙" : "☀️"}</span>
+            </button>
             <Button onClick={handleExportCsv} size="sm" variant="secondary">📥 CSV</Button>
             <Button onClick={handleExportExcel} size="sm" variant="secondary">📥 Excel</Button>
           </div>

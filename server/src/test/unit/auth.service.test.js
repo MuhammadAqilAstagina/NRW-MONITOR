@@ -19,7 +19,7 @@ vi.mock('../../lib/prisma', () => {
     session: {
       create: vi.fn(),
       findFirst: vi.fn(),
-      update: vi.fn(),
+      updateMany: vi.fn(),
     },
   };
   return { default: mockPrisma };
@@ -40,5 +40,22 @@ describe('auth.service', () => {
     const { hasRole } = await import('../../services/auth.service');
     expect(hasRole('ADMIN', 'ADMIN')).toBe(true);
     expect(hasRole('ADMIN')).toBe(true);
+  });
+
+  it('should export session-based auth functions', async () => {
+    const auth = await getAuthService();
+    expect(typeof auth.login).toBe('function');
+    expect(typeof auth.validateSession).toBe('function');
+    expect(typeof auth.changePassword).toBe('function');
+    expect(typeof auth.logout).toBe('function');
+    expect(typeof auth.getMe).toBe('function');
+  });
+
+  it('should NOT export JWT functions', async () => {
+    const auth = await getAuthService();
+    expect(auth.generateAccessToken).toBeUndefined();
+    expect(auth.verifyAccessToken).toBeUndefined();
+    expect(auth.generateRefreshToken).toBeUndefined();
+    expect(auth.verifyRefreshToken).toBeUndefined();
   });
 });

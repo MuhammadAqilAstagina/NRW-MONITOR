@@ -1,5 +1,5 @@
 const { telemetry: telemetryRepository, node: nodeRepository } = require('../repositories');
-const { NotFoundError } = require('../utils/errors');
+const { NotFoundError, ValidationError } = require('../utils/errors');
 const { evaluateThresholds } = require('./threshold.service');
 
 async function ingestTelemetry(data) {
@@ -10,8 +10,14 @@ async function ingestTelemetry(data) {
   });
   if (!node) throw new NotFoundError('Node', nodeIdCode);
 
-  const sensorDeviceId = node.sensorDevices?.[0]?.id;
-  if (!sensorDeviceId) throw new NotFoundError('SensorDevice for Node', nodeIdCode);
+  // Validate sensor devices - must have at least one active sensor
+  const activeSensors = node.sensorDevices || [];
+  if (activeSensors.length === 0) {
+    throw new ValidationError(`Node '${nodeIdCode}' has no active sensor devices. Please register a sensor device first.`);
+  }
+
+  // Use the first active sensor device
+  const sensorDeviceId = activeSensors[0].id;
 
   const log = await telemetryRepository.createLog({
     nodeId: node.id,

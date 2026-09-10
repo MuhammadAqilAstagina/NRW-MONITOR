@@ -1,4 +1,43 @@
+import { useEffect, useRef } from 'react';
+
 export default function Modal({ isOpen, onClose, title, subtitle, children, width = 'md', className = '' }) {
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = dialogRef.current.querySelectorAll(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first) { e.preventDefault(); last.focus(); }
+        } else {
+          if (document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    const timer = setTimeout(() => {
+      const first = dialogRef.current?.querySelector('input, button, [tabindex]:not([tabindex="-1"])');
+      if (first) first.focus();
+    }, 50);
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      clearTimeout(timer);
+    };
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const widths = {
@@ -9,14 +48,14 @@ export default function Modal({ isOpen, onClose, title, subtitle, children, widt
   };
 
   return (
-    <div className="modal-overlay" role="button" tabIndex={0} onClick={onClose} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+    <div className="modal-overlay" onClick={onClose}>
       <div
+        ref={dialogRef}
         className={`modal-content ${widths[width]} ${className}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
       >
         {title && (
           <div className="px-5 py-4 border-b border-border flex items-center justify-between">
@@ -27,6 +66,7 @@ export default function Modal({ isOpen, onClose, title, subtitle, children, widt
             <button
               onClick={onClose}
               className="text-text-muted hover:text-text-primary text-xl leading-none bg-transparent border-none cursor-pointer"
+              aria-label="Close"
             >
               ✕
             </button>

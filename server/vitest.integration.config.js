@@ -11,8 +11,7 @@ export default defineConfig(() => {
       env: {
         ...env,
         DATABASE_URL: env.DATABASE_URL || 'mysql://test_user:test123@localhost:3307/nrw_monitor_test',
-        ACCESS_TOKEN_SECRET: env.ACCESS_TOKEN_SECRET || 'test-access-secret-change-in-production',
-        REFRESH_TOKEN_SECRET: env.REFRESH_TOKEN_SECRET || 'test-refresh-secret-change-in-production',
+
         NODE_ENV: 'test',
         WORKER_ENABLED: 'false',
       },

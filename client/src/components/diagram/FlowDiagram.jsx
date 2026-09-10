@@ -20,6 +20,7 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, onNodeInputData, refreshKe
   const { fitView, getNodes, zoomIn, zoomOut, zoomTo } = useReactFlow();
   const containerRef = useRef(null);
   const abortControllerRef = useRef(null);
+  const telemetryMapRef = useRef(telemetryMap);
   const { showToast } = useToast();
 
   useImperativeHandle(ref, () => ({
@@ -31,6 +32,10 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, onNodeInputData, refreshKe
   useEffect(() => {
     loadData();
   }, [activeZoneId, refreshKey]);
+
+  useEffect(() => {
+    telemetryMapRef.current = telemetryMap;
+  }, [telemetryMap]);
 
   useEffect(() => {
     if (!telemetryMap || Object.keys(telemetryMap).length === 0) return;
@@ -61,9 +66,10 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, onNodeInputData, refreshKe
         const t = telemetryMap[String(srcNodeId)];
         if (!t) return e;
         const isError = t.pumpStatus === 'ERROR';
+        const strokeColor = isError ? '#ef4444' : (e.style?.strokeDasharray ? '#1976D2' : '#888');
         return {
           ...e,
-          style: { ...e.style, stroke: isError ? '#ef4444' : (e.style?.strokeDasharray ? '#1976D2' : '#888') },
+          style: { ...e.style, stroke: strokeColor },
           data: { ...e.data, flowRate: t.flowRate, pumpStatus: t.pumpStatus },
         };
       })
@@ -98,15 +104,35 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, onNodeInputData, refreshKe
     const srcTelemetry = srcNode ? telemetryMap?.[String(srcNode.nodeId)] : null;
     const flowRate = srcTelemetry?.flowRate || 0;
     const isError = srcTelemetry?.pumpStatus === 'ERROR';
-    const edgeColor = isError ? '#ef4444' : '#888';
+    const edgeColor = isError ? '#ef4444' : (isTwoWay ? '#1976D2' : '#888');
+    
+    // Enhanced edge label with capacity and diameter info
+    let label = '';
+    if (edge.capacity != null || edge.diameter != null || edge.label) {
+      const parts = [];
+      if (edge.capacity != null) parts.push(`${edge.capacity}`);
+      if (edge.diameter != null) parts.push(`Ø${edge.diameter}"`);
+      if (edge.label && !parts.includes(edge.label)) parts.push(edge.label);
+      if (isTwoWay) parts.push('2-arah');
+      label = parts.join(' ');
+    }
+    
     return {
       id: `edge-${edge.id}`,
       source: String(edge.fromNodeId),
       target: String(edge.toNodeId),
       type: "smoothstep",
-      data: { flowRate, pumpStatus: srcTelemetry?.pumpStatus || 'ON', label: edge.capacity != null ? `${edge.capacity}` : undefined },
+      data: { 
+        flowRate, 
+        pumpStatus: srcTelemetry?.pumpStatus || 'ON', 
+        label: label || undefined,
+        capacity: edge.capacity,
+        diameter: edge.diameter,
+        material: edge.material,
+        length: edge.length,
+      },
       markerEnd: isTwoWay ? undefined : { type: "arrowclosed", width: 16, height: 16, color: edgeColor },
-      style: { stroke: isTwoWay ? "#1976D2" : edgeColor, strokeWidth: 2, strokeDasharray: isTwoWay ? "6 3" : undefined },
+      style: { stroke: edgeColor, strokeWidth: 2, strokeDasharray: isTwoWay ? "6 3" : undefined },
       labelStyle: { fill: "#555", fontSize: 10, fontWeight: 600 },
       labelBgStyle: { fill: "#fff", fillOpacity: 0.9 },
       labelBgPadding: [4, 2],
@@ -177,11 +203,11 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, onNodeInputData, refreshKe
       const visibleNodeIds = new Set(nodesData.map((n) => String(n.id)));
       const nodeMap = new Map(nodesData.map((n) => [String(n.id), n]));
       const { upstreamMap, downstreamMap } = buildAdjacencyMaps(nodeMap, edgesData);
-      const formattedNodes = nodesData.map((node) => formatNodeData(node, telemetryMap?.[String(node.nodeId)] || null, upstreamMap, downstreamMap));
+      const formattedNodes = nodesData.map((node) => formatNodeData(node, telemetryMapRef.current?.[String(node.nodeId)] || null, upstreamMap, downstreamMap));
       const formattedAnnotations = formatAnnotations(annotData);
       const formattedEdges = edgesData
         .filter((e) => visibleNodeIds.has(String(e.fromNodeId)) && visibleNodeIds.has(String(e.toNodeId)))
-        .map((edge) => formatEdgeData(edge, nodeMap, telemetryMap));
+        .map((edge) => formatEdgeData(edge, nodeMap, telemetryMapRef.current));
       setNodes([...formattedNodes, ...formattedAnnotations]);
       setEdges(formattedEdges);
       rawEdgesRef.current = edgesData;
@@ -385,7 +411,7 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, onNodeInputData, refreshKe
         <Background variant={BackgroundVariant.Dots} gap={16} size={1} />
       </ReactFlow>
 
-      <CanvasToolbar fitView={fitView} zoomIn={zoomIn} zoomOut={zoomOut} onDeleteSelected={onDeleteSelected} selectedCount={selectedCount} nodes={nodes} edges={edges} runAutoLayout={runAutoLayout} activeZoneId={activeZoneId} />
+      <CanvasToolbar fitView={fitView} zoomIn={zoomIn} zoomOut={zoomOut} onDeleteSelected={onDeleteSelected} selectedCount={selectedCount} nodes={nodes} edges={edges} runAutoLayout={runAutoLayout} activeZoneId={activeZoneId} getNodes={getNodes} getEdges={() => edges} />
 
       {editingEdge && (
         <EdgeEditModal

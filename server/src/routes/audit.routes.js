@@ -8,7 +8,7 @@ router.get('/', authenticate, requireRole('ADMIN'), async (req, res) => {
   try {
     const { limit = 50, entityType, action, startDate, endDate } = req.query;
     const logs = await auditRepository.findRecent({
-      limit: Math.min(parseInt(limit) || 50, 200),
+      limit: Math.min(Number.parseInt(limit) || 50, 200),
       entityType,
       action,
       startDate,

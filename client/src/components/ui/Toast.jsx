@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 
 const TOAST_STYLES = {
   success: { bg: 'bg-green-50 border-green-200', text: 'text-green-800', icon: '✓' },

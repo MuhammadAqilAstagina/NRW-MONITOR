@@ -2,25 +2,31 @@ const express = require('express');
 const router = express.Router();
 const { apiResponse } = require('../utils/formatters');
 const { node: nodeService } = require('../services');
-const { NotFoundError, ValidationError, ConflictError } = require('../utils/errors');
 const { requireRole } = require('../middleware/auth');
+const { handleError } = require('../middleware/errorHandler');
+const { cacheGet, cacheSet, cacheDel, cacheDelPattern, CACHE_TTL, CACHE_KEYS } = require('../lib/redis');
 
 function getActorId(req) {
   return req.user?.id || 'ANONYMOUS';
 }
 
-function handleError(res, error) {
-  if (error instanceof NotFoundError) return apiResponse(res, { success: false, error: error.message, status: 404 });
-  if (error instanceof ValidationError) return apiResponse(res, { success: false, error: error.message, status: 400, details: error.details });
-  if (error instanceof ConflictError) return apiResponse(res, { success: false, error: error.message, status: 409, details: error.details });
-  console.error('Route error:', error);
-  return apiResponse(res, { success: false, error: error.message || 'Internal server error', status: 500 });
-}
-
 router.get('/', async (req, res) => {
   try {
     const { zoneId } = req.query;
+    const cacheKey = CACHE_KEYS.NODES(zoneId);
+    
+    // Try cache first
+    const cached = await cacheGet(cacheKey);
+    if (cached) {
+      return apiResponse(res, { data: cached });
+    }
+    
+    // Cache miss - fetch from DB
     const nodes = await nodeService.getNodes(zoneId ? Number(zoneId) : null);
+    
+    // Store in cache
+    await cacheSet(cacheKey, nodes, CACHE_TTL.NODES);
+    
     apiResponse(res, { data: nodes });
   } catch (error) {
     handleError(res, error);
@@ -40,6 +46,11 @@ router.post('/', requireRole('ADMIN'), async (req, res) => {
   try {
     const actorId = getActorId(req);
     const node = await nodeService.createNode(req.body, actorId);
+    
+    // Invalidate caches
+    await cacheDelPattern('nodes:*');
+    await cacheDelPattern('totals:*');
+    
     const io = req.app.get('io');
     if (io && node.zoneId) io.to('zone:' + node.zoneId).emit('node:created', node);
     apiResponse(res, { data: node, status: 201 });
@@ -52,6 +63,11 @@ router.put('/:id', requireRole('ADMIN'), async (req, res) => {
   try {
     const actorId = getActorId(req);
     const node = await nodeService.updateNode(req.params.id, req.body, actorId);
+    
+    // Invalidate caches
+    await cacheDelPattern('nodes:*');
+    await cacheDelPattern('totals:*');
+    
     const io = req.app.get('io');
     if (io && node.zoneId) io.to('zone:' + node.zoneId).emit('node:updated', node);
     apiResponse(res, { data: node });
@@ -64,6 +80,11 @@ router.delete('/:id', requireRole('ADMIN'), async (req, res) => {
   try {
     const actorId = getActorId(req);
     const result = await nodeService.softDeleteNode(req.params.id, actorId);
+    
+    // Invalidate caches
+    await cacheDelPattern('nodes:*');
+    await cacheDelPattern('totals:*');
+    
     const io = req.app.get('io');
     if (io) {
       const payload = { id: Number(req.params.id) };
@@ -123,6 +144,18 @@ router.put('/:id/scada-code', requireRole('ADMIN'), async (req, res) => {
     const { scadaCode } = req.body;
     const node = await nodeService.updateScadaCode(req.params.id, scadaCode, actorId);
     apiResponse(res, { data: node });
+  } catch (error) {
+    handleError(res, error);
+  }
+});
+
+router.post('/refresh-offline', requireRole('ADMIN'), async (req, res) => {
+  try {
+    const actorId = getActorId(req);
+    const result = await nodeService.refreshOfflineNodes(actorId);
+    const io = req.app.get('io');
+    if (io) io.emit('nodes:refreshed', { count: result.count });
+    apiResponse(res, { data: result });
   } catch (error) {
     handleError(res, error);
   }

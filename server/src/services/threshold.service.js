@@ -1,5 +1,27 @@
 const { node: nodeRepository, zone: zoneRepository } = require('../repositories');
 
+function checkThresholdAlerts(value, min, max, label, unit) {
+  const alerts = [];
+  if (value == null) return alerts;
+  if (min != null && value < min) {
+    alerts.push({ type: `${label}_LOW`, severity: label === 'FLOW' ? 'warning' : 'critical', message: `${label} ${value.toFixed(2)} ${unit} below min ${min} ${unit}`, value, threshold: min });
+  }
+  if (max != null && value > max) {
+    alerts.push({ type: `${label}_HIGH`, severity: label === 'FLOW' ? 'warning' : 'critical', message: `${label} ${value.toFixed(2)} ${unit} above max ${max} ${unit}`, value, threshold: max });
+  }
+  return alerts;
+}
+
+function checkNodeAlerts(node, dma) {
+  const alerts = [];
+  alerts.push(...checkThresholdAlerts(node.currentFlowRate, dma.alertFlowMin, dma.alertFlowMax, 'FLOW', 'L/s'));
+  alerts.push(...checkThresholdAlerts(node.currentPressure, dma.alertPressureMin, dma.alertPressureMax, 'PRESSURE', 'bar'));
+  if (node.pumpStatus === 'OFFLINE' || node.pumpStatus === 'ERROR') {
+    alerts.push({ type: 'PUMP_OFFLINE', severity: 'critical' });
+  }
+  return alerts;
+}
+
 async function evaluateThresholds(nodeId, { flowRate, pressure }) {
   const node = await nodeRepository.findById(nodeId);
   if (!node || !node.zoneId) return [];
@@ -8,27 +30,10 @@ async function evaluateThresholds(nodeId, { flowRate, pressure }) {
   if (!zone?.dmaConfig) return [];
 
   const dma = zone.dmaConfig;
-  const alerts = [];
-
-  if (flowRate != null) {
-    if (dma.alertFlowMin != null && flowRate < dma.alertFlowMin) {
-      alerts.push({ type: 'FLOW_LOW', severity: 'warning', message: `Flow ${flowRate.toFixed(2)} L/s below min ${dma.alertFlowMin} L/s`, value: flowRate, threshold: dma.alertFlowMin });
-    }
-    if (dma.alertFlowMax != null && flowRate > dma.alertFlowMax) {
-      alerts.push({ type: 'FLOW_HIGH', severity: 'warning', message: `Flow ${flowRate.toFixed(2)} L/s above max ${dma.alertFlowMax} L/s`, value: flowRate, threshold: dma.alertFlowMax });
-    }
-  }
-
-  if (pressure != null) {
-    if (dma.alertPressureMin != null && pressure < dma.alertPressureMin) {
-      alerts.push({ type: 'PRESSURE_LOW', severity: 'critical', message: `Pressure ${pressure.toFixed(2)} bar below min ${dma.alertPressureMin} bar`, value: pressure, threshold: dma.alertPressureMin });
-    }
-    if (dma.alertPressureMax != null && pressure > dma.alertPressureMax) {
-      alerts.push({ type: 'PRESSURE_HIGH', severity: 'critical', message: `Pressure ${pressure.toFixed(2)} bar above max ${dma.alertPressureMax} bar`, value: pressure, threshold: dma.alertPressureMax });
-    }
-  }
-
-  return alerts;
+  return [
+    ...checkThresholdAlerts(flowRate, dma.alertFlowMin, dma.alertFlowMax, 'FLOW', 'L/s'),
+    ...checkThresholdAlerts(pressure, dma.alertPressureMin, dma.alertPressureMax, 'PRESSURE', 'bar'),
+  ];
 }
 
 async function getZoneThresholdStatus(zoneId) {
@@ -42,18 +47,7 @@ async function getZoneThresholdStatus(zoneId) {
   });
 
   const nodesWithAlerts = nodes.map((node) => {
-    const alerts = [];
-    if (node.currentFlowRate != null) {
-      if (dma.alertFlowMin != null && node.currentFlowRate < dma.alertFlowMin) alerts.push({ type: 'FLOW_LOW', severity: 'warning' });
-      if (dma.alertFlowMax != null && node.currentFlowRate > dma.alertFlowMax) alerts.push({ type: 'FLOW_HIGH', severity: 'warning' });
-    }
-    if (node.currentPressure != null) {
-      if (dma.alertPressureMin != null && node.currentPressure < dma.alertPressureMin) alerts.push({ type: 'PRESSURE_LOW', severity: 'critical' });
-      if (dma.alertPressureMax != null && node.currentPressure > dma.alertPressureMax) alerts.push({ type: 'PRESSURE_HIGH', severity: 'critical' });
-    }
-    if (node.pumpStatus === 'OFFLINE' || node.pumpStatus === 'ERROR') {
-      alerts.push({ type: 'PUMP_OFFLINE', severity: 'critical' });
-    }
+    const alerts = checkNodeAlerts(node, dma);
     return { ...node, alerts, hasAlert: alerts.length > 0 };
   });
 

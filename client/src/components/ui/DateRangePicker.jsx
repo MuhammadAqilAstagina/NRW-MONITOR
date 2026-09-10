@@ -1,11 +1,12 @@
-import { useState } from 'react';
-
 export default function DateRangePicker({ startDate, endDate, onStartChange, onEndChange }) {
+  const fromId = 'drp-from';
+  const toId = 'drp-to';
   return (
     <div className="flex items-center gap-2">
       <div>
-        <label className="text-[10px] font-semibold text-text-muted">From</label>
+        <label htmlFor={fromId} className="text-[10px] font-semibold text-text-muted">From</label>
         <input
+          id={fromId}
           type="date"
           value={startDate || ''}
           onChange={(e) => onStartChange(e.target.value)}
@@ -13,8 +14,9 @@ export default function DateRangePicker({ startDate, endDate, onStartChange, onE
         />
       </div>
       <div>
-        <label className="text-[10px] font-semibold text-text-muted">To</label>
+        <label htmlFor={toId} className="text-[10px] font-semibold text-text-muted">To</label>
         <input
+          id={toId}
           type="date"
           value={endDate || ''}
           onChange={(e) => onEndChange(e.target.value)}

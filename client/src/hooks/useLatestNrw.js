@@ -10,7 +10,7 @@ export function useLatestNrw(zoneId) {
     try {
       const params = zoneId ? `?zoneId=${zoneId}` : '';
       const res = await api.get(`/nrw-calculations/history${params}`);
-      const history = res.data?.data || [];
+      const history = res.data || [];
       if (history.length > 0) setNrw(history[0]);
     } catch (e) {
       // silent

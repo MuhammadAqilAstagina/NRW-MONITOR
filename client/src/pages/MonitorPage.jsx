@@ -6,9 +6,11 @@ import FlowDiagram from "../components/diagram/FlowDiagram";
 import TotalsPanel from "../components/panels/TotalsPanel";
 import { useSocketContext } from "../context/SocketContext";
 import { useSocketEvent } from "../hooks/useSocketEvent";
+import { useAuth } from "../context/AuthContext";
 
 export default function MonitorPage() {
   const { connected, joinZone, leaveZone } = useSocketContext();
+  const { isAuthenticated, hasRole } = useAuth();
   const navigate = useNavigate();
 
   const { zones, loading: zonesLoading } = useZones();
@@ -90,7 +92,7 @@ export default function MonitorPage() {
 
   const formatTimeAgo = (date) => {
     if (!date) return "";
-    const seconds = Math.floor((new Date() - date) / 1000);
+    const seconds = Math.floor((Date.now() - date) / 1000);
     if (seconds < 5) return "just now";
     if (seconds < 60) return `${seconds}s ago`;
     const minutes = Math.floor(seconds / 60);
@@ -188,6 +190,14 @@ export default function MonitorPage() {
               <div className={`w-1.5 h-1.5 rounded-full ${connected ? "bg-success" : "bg-error"}`} />
               <span>{timeAgo || "waiting..."}</span>
             </div>
+          )}
+          {isAuthenticated && hasRole("ADMIN") && (
+            <button
+              onClick={() => navigate("/dashboard")}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-bg-card rounded-lg shadow-panel border border-border text-xs font-semibold text-text-primary hover:bg-bg-hover transition-colors cursor-pointer"
+            >
+              📊 Dashboard
+            </button>
           )}
         </div>
       </div>

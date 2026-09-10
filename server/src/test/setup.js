@@ -6,6 +6,7 @@ const { mockPrisma, mockBcrypt } = vi.hoisted(() => {
     mockPrisma: {
       user: {
         findUnique: vi.fn(),
+        findFirst: vi.fn(),
         create: vi.fn(),
         update: vi.fn(),
         delete: vi.fn(),
@@ -13,8 +14,9 @@ const { mockPrisma, mockBcrypt } = vi.hoisted(() => {
         count: vi.fn(),
       },
       session: {
-        create: vi.fn(),
+        findUnique: vi.fn(),
         findFirst: vi.fn(),
+        create: vi.fn(),
         update: vi.fn(),
         deleteMany: vi.fn(),
       },
@@ -67,20 +69,6 @@ const { mockPrisma, mockBcrypt } = vi.hoisted(() => {
         findMany: vi.fn(),
         findUnique: vi.fn(),
         upsert: vi.fn(),
-        deleteMany: vi.fn(),
-      },
-      user: {
-        findUnique: vi.fn(),
-        findFirst: vi.fn(),
-        create: vi.fn(),
-        update: vi.fn(),
-        delete: vi.fn(),
-      },
-      session: {
-        findUnique: vi.fn(),
-        findFirst: vi.fn(),
-        create: vi.fn(),
-        update: vi.fn(),
         deleteMany: vi.fn(),
       },
       auditLog: {

@@ -2,18 +2,12 @@ const express = require('express');
 const router = express.Router();
 const { apiResponse } = require('../utils/formatters');
 const { requireRole } = require('../middleware/auth');
-const { ValidationError } = require('../utils/errors');
+const { handleError } = require('../middleware/errorHandler');
 const nrwCalcService = require('../services/nrwCalculation.service');
 const thresholdService = require('../services/threshold.service');
 
 function getActorId(req) {
   return req.user?.id || 'ANONYMOUS';
-}
-
-function handleError(res, error) {
-  if (error instanceof ValidationError) return apiResponse(res, { success: false, error: error.message, status: 400 });
-  console.error('NRW Calculation route error:', error);
-  return apiResponse(res, { success: false, error: error.message || 'Internal server error', status: 500 });
 }
 
 /**

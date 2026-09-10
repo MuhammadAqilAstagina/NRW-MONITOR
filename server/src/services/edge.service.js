@@ -1,6 +1,8 @@
 const { edge: edgeRepository, audit: auditRepository } = require('../repositories');
 const { NotFoundError, ValidationError, ConflictError } = require('../utils/errors');
 
+const numOrVal = (v) => v != null ? Number(v) : null;
+
 async function getEdges(zoneId) {
   return zoneId
     ? await edgeRepository.findByZone(Number(zoneId))
@@ -17,12 +19,12 @@ async function createEdge({ fromNodeId, toNodeId, label, capacity, direction, di
     fromNodeId: Number(fromNodeId),
     toNodeId: Number(toNodeId),
     label: label || null,
-    capacity: capacity != null ? Number(capacity) : null,
+    capacity: numOrVal(capacity),
     direction: direction || 'one_way',
-    diameter: diameter != null ? Number(diameter) : null,
+    diameter: numOrVal(diameter),
     material: material || null,
-    length: length != null ? Number(length) : null,
-    roughness: roughness != null ? Number(roughness) : null,
+    length: numOrVal(length),
+    roughness: numOrVal(roughness),
   }, { include: { fromNode: true, toNode: true } });
 
   await auditRepository.log({
@@ -36,20 +38,24 @@ async function createEdge({ fromNodeId, toNodeId, label, capacity, direction, di
   return edge;
 }
 
-async function updateEdge(id, { label, capacity, direction, diameter, material, length, roughness }, actorId) {
+function buildEdgeUpdateData({ label, capacity, direction, diameter, material, length, roughness }) {
+  const data = {};
+  if (label !== undefined) data.label = label || null;
+  if (capacity !== undefined) data.capacity = numOrVal(capacity);
+  if (direction !== undefined) data.direction = direction;
+  if (diameter !== undefined) data.diameter = numOrVal(diameter);
+  if (material !== undefined) data.material = material;
+  if (length !== undefined) data.length = numOrVal(length);
+  if (roughness !== undefined) data.roughness = numOrVal(roughness);
+  return data;
+}
+
+async function updateEdge(id, fields, actorId) {
   id = Number(id);
   const existing = await edgeRepository.findById(id);
   if (!existing) throw new NotFoundError('Edge', id);
 
-  const data = {};
-  if (label !== undefined) data.label = label || null;
-  if (capacity !== undefined) data.capacity = capacity != null ? Number(capacity) : null;
-  if (direction !== undefined) data.direction = direction;
-  if (diameter !== undefined) data.diameter = diameter != null ? Number(diameter) : null;
-  if (material !== undefined) data.material = material;
-  if (length !== undefined) data.length = length != null ? Number(length) : null;
-  if (roughness !== undefined) data.roughness = roughness != null ? Number(roughness) : null;
-
+  const data = buildEdgeUpdateData(fields);
   const edge = await edgeRepository.update(id, data, { include: { fromNode: true, toNode: true } });
 
   await auditRepository.log({

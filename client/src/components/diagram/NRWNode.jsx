@@ -230,30 +230,6 @@ function ScadaStatusBadge({ is_locked, pumpStatus }) {
   );
 }
 
-function PumpStatusBadge({ pumpStatus }) {
-  if (!pumpStatus || pumpStatus === 'OFF') return null;
-
-  const config = {
-    ON: { bg: '#4CAF50', text: 'ON', icon: '\u2B50' },
-    ERROR: { bg: '#F44336', text: 'ERR', icon: '\u26A0' },
-  };
-
-  const c = config[pumpStatus] || config.OFF;
-  if (!c) return null;
-
-  return (
-    <div style={{
-      position: 'absolute', top: -6, right: -6, zIndex: 10,
-      background: c.bg, color: '#fff', borderRadius: 8,
-      padding: '1px 5px', fontSize: 8, fontWeight: 700,
-      boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
-      display: 'flex', alignItems: 'center', gap: 2,
-    }}>
-      {c.icon} {c.text}
-    </div>
-  );
-}
-
 function TelemetryIndicator({ currentFlowRate, currentPressure }) {
   if (currentFlowRate === 0 && currentPressure === 0) return null;
 
@@ -343,9 +319,7 @@ function NRWNode({ id, data, selected }) {
         cursor,
         boxShadow: selected
           ? '0 0 0 3px ' + color + '55, 0 4px 12px rgba(0,0,0,0.15)'
-          : hasAlerts
-            ? '0 0 0 3px rgba(211, 47, 47, 0.5), 0 0 12px rgba(211, 47, 47, 0.3), var(--shadow-card)'
-            : 'var(--shadow-card)',
+          : hasAlerts ? '0 0 0 3px rgba(211, 47, 47, 0.5), 0 0 12px rgba(211, 47, 47, 0.3), var(--shadow-card)' : 'var(--shadow-card)',
         fontFamily: "'Inter', 'Segoe UI', Arial, sans-serif",
         fontSize: 10,
         transition: 'box-shadow 0.15s, border-color 0.15s',

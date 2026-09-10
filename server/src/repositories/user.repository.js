@@ -35,9 +35,16 @@ class UserRepository extends BaseRepository {
     });
   }
 
-  async revokeSession(refreshToken) {
+  async findRevokedSession(sessionId) {
+    return prisma.session.findFirst({
+      where: { refreshToken: String(sessionId), revokedAt: { not: null } },
+      select: { userId: true },
+    });
+  }
+
+  async revokeSession(sessionId) {
     return prisma.session.updateMany({
-      where: { refreshToken: String(refreshToken) },
+      where: { refreshToken: String(sessionId) },
       data: { revokedAt: new Date() },
     });
   }

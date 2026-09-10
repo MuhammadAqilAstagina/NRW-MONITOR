@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import { useZones, useNodeTypes, useMeterTypes, useTotals } from "../hooks";
 import FlowDiagram from "../components/diagram/FlowDiagram";
@@ -9,12 +10,13 @@ import { useSocketContext } from "../context/SocketContext";
 import { useSocketEvent } from "../hooks/useSocketEvent";
 import { useToast } from "../context/ToastContext";
 import SaveIndicator from "../components/ui/SaveIndicator";
+import { useAuth } from "../context/AuthContext";
 
 export default function Dashboard() {
   const { connected, joinZone, leaveZone } = useSocketContext();
   const { showToast } = useToast();
-
-  const [activeZone, setActiveZone] = useState(null);
+  const { logout } = useAuth();
+  const navigate = useNavigate();
   const [activeZoneId, setActiveZoneId] = useState(() => localStorage.getItem("activeZoneId") || "");
   const [showNodeForm, setShowNodeForm] = useState(false);
   const [selectedNode, setSelectedNode] = useState(null);
@@ -31,24 +33,16 @@ export default function Dashboard() {
   const [isFirstNodeInZone, setIsFirstNodeInZone] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem("theme") || "light");
   const [telemetryMap, setTelemetryMap] = useState({});
-  const [saveStatus, setSaveStatus] = useState('idle');
+  const [saveStatus, setSaveStatus] = useState("idle");
   const saveTimerRef = useRef(null);
   const flowDiagramRef = useRef(null);
-  const [rawNodes, setRawNodes] = useState([]);
   const [showDataPanel, setShowDataPanel] = useState(false);
-  const [dataPanelTab, setDataPanelTab] = useState('nodes');
 
-  const { zones, setZones, loading: zonesLoading, refetch: refetchZones } = useZones();
+  const { zones, loading: zonesLoading, refetch: refetchZones } = useZones();
+  const activeZone = useMemo(() => zones.find((z) => String(z.id) === String(activeZoneId)) || null, [zones, activeZoneId]);
   const { nodeTypes, refetch: refetchNodeTypes } = useNodeTypes();
   const { meterTypes, refetch: refetchMeterTypes } = useMeterTypes();
   const { totals, loading: totalsLoading, refetch: refetchTotals } = useTotals(activeZoneId, refreshKey);
-
-  useEffect(() => {
-    if (zones.length > 0 && activeZoneId && !activeZone) {
-      const saved = zones.find((z) => String(z.id) === String(activeZoneId));
-      if (saved) setActiveZone(saved);
-    }
-  }, [zones, activeZoneId, activeZone]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -85,10 +79,16 @@ export default function Dashboard() {
     }
   }, [activeZoneId, joinZone, leaveZone]);
 
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, []);
+
   const handleZoneChange = (e) => {
     const zoneId = e.target.value || "";
     setActiveZoneId(zoneId);
-    setActiveZone(zones.find((z) => String(z.id) === String(zoneId)) || null);
     localStorage.setItem("activeZoneId", zoneId);
   };
 
@@ -96,15 +96,16 @@ export default function Dashboard() {
 
   const handleDirtyChange = useCallback((status) => {
     setSaveStatus(status);
-    if (status === 'saved') {
+    if (status === "saved") {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = setTimeout(() => setSaveStatus('idle'), 3000);
+      saveTimerRef.current = setTimeout(() => setSaveStatus("idle"), 3000);
     }
   }, []);
 
   const handleNodeEdit = useCallback((node) => {
     setSelectedNode(node);
     setShowNodeForm(true);
+    setShowDataPanel(false);
   }, []);
 
   const handleNodeRefresh = useCallback(() => {
@@ -117,25 +118,20 @@ export default function Dashboard() {
 
   const handleNodeCreate = useCallback(async () => {
     if (!activeZoneId) {
-      showToast('Pilih zona terlebih dahulu', 'warning');
+      showToast("Pilih zona terlebih dahulu", "warning");
       return;
     }
     try {
-      const res = await api.get('/nodes?zoneId=' + activeZoneId);
+      const res = await api.get("/nodes?zoneId=" + activeZoneId);
       setIsFirstNodeInZone(res.data.length === 0);
       setSelectedNode(null);
       setShowNodeForm(true);
     } catch (error) {
-      console.error('Failed to check nodes:', error);
+      console.error("Failed to check nodes:", error);
     }
   }, [activeZoneId]);
 
-  const handleNodeSelect = useCallback((nodeId) => {
-    flowDiagramRef.current?.fitView({ nodes: [String(nodeId)], padding: 0.3, duration: 300 });
-  }, []);
-
-  function openDataPanel(tab = 'nodes') {
-    setDataPanelTab(tab);
+  function openDataPanel() {
     setShowDataPanel(true);
   }
 
@@ -147,7 +143,11 @@ export default function Dashboard() {
           <img src="/logo_pdm.png" alt="Logo" className="w-7 h-7 object-contain" />
         </button>
         <div className="flex-1" />
-        <button onClick={() => setTheme(theme === "light" ? "dark" : "light")} className="w-10 h-10 flex items-center justify-center rounded-lg cursor-pointer border-none bg-transparent text-text-muted hover:bg-bg-hover hover:text-text-secondary transition-colors" title="Toggle Theme">
+        <button
+          onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+          className="w-10 h-10 flex items-center justify-center rounded-lg cursor-pointer border-none bg-transparent text-text-muted hover:bg-bg-hover hover:text-text-secondary transition-colors"
+          title="Toggle Theme"
+        >
           <span className="text-lg">{theme === "light" ? "🌙" : "☀️"}</span>
         </button>
       </div>
@@ -159,7 +159,11 @@ export default function Dashboard() {
             <span className="text-lg">🌐</span>
             <select value={activeZoneId} onChange={handleZoneChange} className="input-base text-sm flex-1" disabled={zonesLoading}>
               <option value="">Semua Zona</option>
-              {zones.map((z) => (<option key={z.id} value={z.id}>{z.name}</option>))}
+              {zones.map((z) => (
+                <option key={z.id} value={z.id}>
+                  {z.name}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -197,17 +201,24 @@ export default function Dashboard() {
           refreshKey={refreshKey}
           telemetryMap={telemetryMap}
           onDirtyChange={handleDirtyChange}
-          onNodesLoaded={setRawNodes}
         />
 
         {sidebarExpanded && (
-          <button onClick={() => setSidebarExpanded(false)} className="absolute left-0 top-1/2 -translate-y-1/2 z-10 w-4 h-10 bg-bg-card border border-border-light border-l-0 rounded-r-md cursor-pointer flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors" title="Sembunyikan Panel">
+          <button
+            onClick={() => setSidebarExpanded(false)}
+            className="absolute left-0 top-1/2 -translate-y-1/2 z-10 w-4 h-10 bg-bg-card border border-border-light border-l-0 rounded-r-md cursor-pointer flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors"
+            title="Sembunyikan Panel"
+          >
             ‹
           </button>
         )}
 
         {!sidebarExpanded && (
-          <button onClick={() => setSidebarExpanded(true)} className="absolute left-0 top-1/2 -translate-y-1/2 z-10 w-4 h-10 bg-bg-card border border-border-light border-l-0 rounded-r-md cursor-pointer flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors" title="Tampilkan Panel">
+          <button
+            onClick={() => setSidebarExpanded(true)}
+            className="absolute left-0 top-1/2 -translate-y-1/2 z-10 w-4 h-10 bg-bg-card border border-border-light border-l-0 rounded-r-md cursor-pointer flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-bg-hover transition-colors"
+            title="Tampilkan Panel"
+          >
             ›
           </button>
         )}
@@ -215,22 +226,41 @@ export default function Dashboard() {
         <div className="absolute right-4 top-4 z-20 flex items-center gap-2">
           <SaveIndicator status={saveStatus} />
           <button
-            onClick={() => openDataPanel('nodes')}
+            onClick={() => openDataPanel()}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-bg-card rounded-lg shadow-panel border border-border text-xs font-semibold text-text-primary hover:bg-bg-hover transition-colors cursor-pointer"
           >
             📊 Kelola Data
           </button>
-          <a
-            href="/dashboard/analytics"
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-bg-card rounded-lg shadow-panel border border-border text-xs font-semibold text-text-primary hover:bg-bg-hover transition-colors no-underline"
-          >
+          <a href="/dashboard/analytics" className="flex items-center gap-1.5 px-3 py-1.5 bg-bg-card rounded-lg shadow-panel border border-border text-xs font-semibold text-text-primary hover:bg-bg-hover transition-colors no-underline">
             📈 Analytics
           </a>
+          <button
+            onClick={async () => {
+              await logout();
+              navigate("/view", { replace: true });
+            }}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-bg-card rounded-lg shadow-panel border border-border text-xs font-semibold text-text-primary hover:bg-bg-hover transition-colors cursor-pointer"
+            title="Logout"
+          >
+            🚪 Logout
+          </button>
         </div>
       </div>
 
       {showNodeForm && (
-        <NodeFormModal node={selectedNode} nodeTypes={nodeTypes} meterTypes={meterTypes} activeZoneId={activeZoneId} isFirstNodeInZone={isFirstNodeInZone} onClose={() => { setShowNodeForm(false); setSelectedNode(null); setIsFirstNodeInZone(false); }} onSave={handleSave} />
+        <NodeFormModal
+          node={selectedNode}
+          nodeTypes={nodeTypes}
+          meterTypes={meterTypes}
+          activeZoneId={activeZoneId}
+          isFirstNodeInZone={isFirstNodeInZone}
+          onClose={() => {
+            setShowNodeForm(false);
+            setSelectedNode(null);
+            setIsFirstNodeInZone(false);
+          }}
+          onSave={handleSave}
+        />
       )}
 
       <DataNodeManagementPanel

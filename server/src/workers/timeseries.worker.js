@@ -1,5 +1,4 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const prisma = require('../lib/prisma');
 
 const { telemetry: telemetryService } = require('../services');
 const { evaluateThresholds } = require('../services/threshold.service');
@@ -307,7 +306,6 @@ async function ingestSimulationTick() {
       await Promise.all(nodeUpdates);
     }
 
-    const nodeMap = new Map(nodes.map((n) => [n.id, n]));
     const alertsByNode = {};
     for (const log of logs) {
       const alerts = await evaluateThresholds(log.nodeId, { flowRate: log.flowRate, pressure: log.pressure });
@@ -324,27 +322,42 @@ async function ingestSimulationTick() {
 }
 
 async function runWorker() {
+  const simulationEnabled = process.env.SIMULATION_ENABLED === 'true';
+  
   console.log('🔄 Cron worker started (1-min interval)');
   console.log(`  📅 Hourly aggregation: every hour at :00`);
   console.log(`  📅 Daily aggregation: every day at 01:00`);
   console.log(`  🗑️  Retention cleanup: raw=${HOURLY_RETENTION_DAYS}d, daily=${DAILY_RETENTION_DAYS}d`);
-  console.log(`  🎮 Simulation tick: every 1 minute (for non-locked nodes)`);
+  console.log(`  🎮 Simulation tick: ${simulationEnabled ? 'ENABLED (every 1 minute)' : 'DISABLED (use external simulator)'}`);
   console.log('');
 
-  setInterval(async () => {
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
     try {
-      await ingestSimulationTick();
+      // Only run simulation if SIMULATION_ENABLED=true
+      if (simulationEnabled) {
+        await ingestSimulationTick();
+      }
       await aggregateHourly();
       await aggregateDaily();
       await cleanupRetention();
       await cleanupSessions();
     } catch (err) {
       console.error('❌ Worker error:', err);
+    } finally {
+      running = false;
     }
-  }, 60 * 1000);
+  };
+
+  setInterval(tick, 60 * 1000);
 
   try {
-    await ingestSimulationTick();
+    // Only run simulation on startup if SIMULATION_ENABLED=true
+    if (simulationEnabled) {
+      await ingestSimulationTick();
+    }
     await aggregateHourly();
     await cleanupRetention();
     await cleanupSessions();

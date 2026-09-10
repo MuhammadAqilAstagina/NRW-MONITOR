@@ -8,16 +8,16 @@ export const loginAs = async (app, username = 'admin', password = 'admin123') =>
     .post('/api/auth/login')
     .send({ username, password });
 
-  const accessToken = res.body.data?.accessToken;
-  const refreshToken = res.headers['set-cookie']?.[0]?.split(';')[0]?.replace('refreshToken=', '');
+  const cookies = res.headers['set-cookie'];
+  const sessionId = cookies?.[0]?.split(';')[0]?.replace('sessionId=', '');
 
-  return { accessToken, refreshToken, cookies: res.headers['set-cookie'] };
+  return { sessionId, cookies };
 };
 
-export const authRequest = (app, accessToken) =>
-  supertest(app).set('Authorization', `Bearer ${accessToken}`);
+export const authRequest = (app, cookies) =>
+  supertest(app).set('Cookie', cookies);
 
-export const createTestNode = async (app, accessToken, overrides = {}) => {
+export const createTestNode = async (app, cookies, overrides = {}) => {
   const defaultNode = {
     nodeId: 'TEST-NODE-001',
     name: 'Test Node',
@@ -28,14 +28,14 @@ export const createTestNode = async (app, accessToken, overrides = {}) => {
 
   const res = await supertest(app)
     .post('/api/nodes')
-    .set('Authorization', `Bearer ${accessToken}`)
+    .set('Cookie', cookies)
     .send(defaultNode)
     .expect(201);
 
   return res.body.data;
 };
 
-export const createTestZone = async (app, accessToken, overrides = {}) => {
+export const createTestZone = async (app, cookies, overrides = {}) => {
   const defaultZone = {
     code: 'TEST-ZONE',
     name: 'Test Zone',
@@ -45,7 +45,7 @@ export const createTestZone = async (app, accessToken, overrides = {}) => {
 
   const res = await supertest(app)
     .post('/api/zones')
-    .set('Authorization', `Bearer ${accessToken}`)
+    .set('Cookie', cookies)
     .send(defaultZone)
     .expect(201);
 

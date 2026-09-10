@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { requireRole } = require('../middleware/auth');
+const { authenticate } = require('../middleware/auth');
 const exportService = require('../services/export.service');
 
 /**
@@ -24,9 +24,9 @@ const exportService = require('../services/export.service');
  *             schema:
  *               type: string
  */
-router.get('/readings', async (req, res) => {
+router.get('/readings', authenticate, async (req, res) => {
   try {
-    const { zoneId, format } = req.query;
+    const { zoneId } = req.query;
     const csv = await exportService.exportReadingsToCsv(zoneId);
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', `attachment; filename="nrw-readings-${new Date().toISOString().slice(0, 10)}.csv"`);
@@ -59,9 +59,9 @@ router.get('/readings', async (req, res) => {
  *               type: string
  *               format: binary
  */
-router.get('/nrw-history', async (req, res) => {
+router.get('/nrw-history', authenticate, async (req, res) => {
   try {
-    const { zoneId, format } = req.query;
+    const { zoneId } = req.query;
     const buffer = await exportService.exportNrwHistoryToExcel(zoneId);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="nrw-history-${new Date().toISOString().slice(0, 10)}.xlsx"`);
