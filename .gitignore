@@ -44,4 +44,4 @@ Thumbs.db
 *.sw?
 
 # Docker
-docker-compose.override.yml
+docker-compose.yml
