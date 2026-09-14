@@ -1,5 +1,6 @@
 const BaseRepository = require('./base.repository');
 const prisma = require('../lib/prisma');
+const { safeFloat } = require('../utils/formatters');
 
 class ReadingRepository extends BaseRepository {
   constructor() {
@@ -16,28 +17,25 @@ class ReadingRepository extends BaseRepository {
 
   async upsertReading(nodeId, data) {
     const { produksi, distribusi, billed, debitAir, pemakaian, nrw } = data;
-    
-    const parseOrNull = (val) => val !== undefined && val !== '' && val !== null ? Number.parseFloat(val) : null;
-    const parseOrZero = (val) => val !== undefined && val !== '' && val !== null ? Number.parseFloat(val) : 0;
 
     return this.model.upsert({
       where: { nodeId: Number(nodeId) },
       update: {
-        produksi: produksi !== undefined ? Number.parseFloat(produksi) : undefined,
-        distribusi: distribusi !== undefined ? Number.parseFloat(distribusi) : undefined,
-        billed: billed !== undefined ? Number.parseFloat(billed) : undefined,
-        debitAir: debitAir !== undefined ? parseOrNull(debitAir) : undefined,
-        pemakaian: pemakaian !== undefined ? parseOrNull(pemakaian) : undefined,
-        nrw: nrw !== undefined ? Number.parseFloat(nrw) : undefined,
+        produksi: produksi !== undefined ? safeFloat(produksi) : undefined,
+        distribusi: distribusi !== undefined ? safeFloat(distribusi) : undefined,
+        billed: billed !== undefined ? safeFloat(billed) : undefined,
+        debitAir: debitAir !== undefined ? safeFloat(debitAir) : undefined,
+        pemakaian: pemakaian !== undefined ? safeFloat(pemakaian) : undefined,
+        nrw: nrw !== undefined ? safeFloat(nrw) : undefined,
       },
       create: {
         nodeId: Number(nodeId),
-        produksi: parseOrZero(produksi),
-        distribusi: parseOrZero(distribusi),
-        billed: parseOrZero(billed),
-        debitAir: parseOrNull(debitAir),
-        pemakaian: parseOrNull(pemakaian),
-        nrw: parseOrNull(nrw),
+        produksi: safeFloat(produksi) ?? 0,
+        distribusi: safeFloat(distribusi) ?? 0,
+        billed: safeFloat(billed) ?? 0,
+        debitAir: safeFloat(debitAir),
+        pemakaian: safeFloat(pemakaian),
+        nrw: safeFloat(nrw),
       },
     });
   }

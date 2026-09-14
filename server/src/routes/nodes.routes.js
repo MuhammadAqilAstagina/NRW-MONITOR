@@ -2,13 +2,10 @@ const express = require('express');
 const router = express.Router();
 const { apiResponse } = require('../utils/formatters');
 const { node: nodeService } = require('../services');
-const { requireRole } = require('../middleware/auth');
+const { requireRole, getActorId } = require('../middleware/auth');
 const { handleError } = require('../middleware/errorHandler');
 const { cacheGet, cacheSet, cacheDel, cacheDelPattern, CACHE_TTL, CACHE_KEYS } = require('../lib/redis');
-
-function getActorId(req) {
-  return req.user?.id || 'ANONYMOUS';
-}
+const { ValidationError } = require('../utils/errors');
 
 router.get('/', async (req, res) => {
   try {
@@ -83,6 +80,7 @@ router.delete('/:id', requireRole('ADMIN'), async (req, res) => {
     
     // Invalidate caches
     await cacheDelPattern('nodes:*');
+    await cacheDelPattern('edges:*');
     await cacheDelPattern('totals:*');
     
     const io = req.app.get('io');

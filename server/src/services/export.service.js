@@ -102,4 +102,65 @@ async function exportNrwHistoryToExcel(zoneId) {
   return buffer;
 }
 
-module.exports = { exportReadingsToCsv, exportNrwHistoryToExcel };
+async function exportNodesToCsv(zoneId) {
+  const { node: nodeRepo, zone: zoneRepo } = require('../repositories');
+  const where = { deletedAt: null, isActive: true };
+  if (zoneId) where.zoneId = Number(zoneId);
+
+  const nodes = await nodeRepo.findMany({
+    where,
+    include: {
+      type: { select: { name: true } },
+      meterType: { select: { name: true } },
+      zone: { select: { name: true } },
+      reading: { select: { produksi: true, distribusi: true, pemakaian: true, nrw: true } },
+    },
+    orderBy: { id: 'asc' },
+  });
+
+  const headers = ['Node ID', 'Nama', 'Tipe', 'Meter Type', 'Zona', 'SR', 'Flow Meter', 'SCADA Code', 'Data Mode', 'Produksi', 'Distribusi', 'Pemakaian', 'NRW', 'Status'];
+  const rows = nodes.map((n) => [
+    n.nodeId,
+    n.name,
+    n.type?.name || '',
+    n.meterType?.name || '',
+    n.zone?.name || '',
+    n.sr || '',
+    n.flowMeter || '',
+    n.scadaCode || '',
+    n.dataMode || '',
+    n.reading?.produksi || '',
+    n.reading?.distribusi || '',
+    n.reading?.pemakaian || '',
+    n.reading?.nrw || '',
+    n.is_locked ? 'Locked' : 'Active',
+  ]);
+
+  const csvRows = [headers, ...rows];
+  return csvRows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+}
+
+async function exportZonesToCsv() {
+  const { zone: zoneRepo } = require('../repositories');
+  const zones = await zoneRepo.findAllWithConfig({}, { include: { dmaConfig: true, _count: { select: { nodes: true } } } });
+
+  const headers = ['Kode', 'Nama', 'Deskripsi', 'Total Nodes', 'Target NRW %', 'Min Pressure', 'Max Pressure', 'Alert Flow Min', 'Alert Flow Max', 'Alert Pressure Min', 'Alert Pressure Max'];
+  const rows = zones.map((z) => [
+    z.code,
+    z.name,
+    z.description || '',
+    z._count?.nodes || 0,
+    z.dmaConfig?.targetNRW || '',
+    z.dmaConfig?.minPressure || '',
+    z.dmaConfig?.maxPressure || '',
+    z.dmaConfig?.alertFlowMin || '',
+    z.dmaConfig?.alertFlowMax || '',
+    z.dmaConfig?.alertPressureMin || '',
+    z.dmaConfig?.alertPressureMax || '',
+  ]);
+
+  const csvRows = [headers, ...rows];
+  return csvRows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+}
+
+module.exports = { exportReadingsToCsv, exportNrwHistoryToExcel, exportNodesToCsv, exportZonesToCsv };

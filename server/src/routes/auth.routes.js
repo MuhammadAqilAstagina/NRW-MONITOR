@@ -4,6 +4,7 @@ const { apiResponse } = require("../utils/formatters");
 const { auth: authService } = require("../services");
 const { authenticate, requireRole } = require("../middleware/auth");
 const { handleError } = require("../middleware/errorHandler");
+const { ValidationError } = require("../utils/errors");
 
 const SESSION_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 

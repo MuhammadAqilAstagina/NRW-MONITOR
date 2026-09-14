@@ -5,10 +5,10 @@ const readingService = require('./reading.service');
 const zoneService = require('./zone.service');
 const edgeService = require('./edge.service');
 const annotationService = require('./annotation.service');
-const positionService = require('./position.service');
 const nodeTypeService = require('./nodeType.service');
 const meterTypeService = require('./meterType.service');
 const calculationService = require('./calculation.service');
+const nrwCalculationService = require('./nrwCalculation.service');
 const sensorDeviceService = require('./sensorDevice.service');
 
 module.exports = {
@@ -19,9 +19,9 @@ module.exports = {
   zone: zoneService,
   edge: edgeService,
   annotation: annotationService,
-  position: positionService,
   nodeType: nodeTypeService,
   meterType: meterTypeService,
   calculation: calculationService,
+  nrwCalculation: nrwCalculationService,
   sensorDevice: sensorDeviceService,
 };

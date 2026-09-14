@@ -1,14 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const { apiResponse } = require('../utils/formatters');
-const { requireRole } = require('../middleware/auth');
+const { requireRole, getActorId } = require('../middleware/auth');
 const { handleError } = require('../middleware/errorHandler');
 const nrwCalcService = require('../services/nrwCalculation.service');
 const thresholdService = require('../services/threshold.service');
-
-function getActorId(req) {
-  return req.user?.id || 'ANONYMOUS';
-}
+const { ValidationError } = require('../utils/errors');
 
 /**
  * @swagger

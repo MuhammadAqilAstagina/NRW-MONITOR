@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import { useZones, useNodeTypes, useMeterTypes, useTotals } from "../hooks";
@@ -36,12 +36,12 @@ export default function Dashboard() {
   const [saveStatus, setSaveStatus] = useState("idle");
   const saveTimerRef = useRef(null);
   const flowDiagramRef = useRef(null);
+  const pendingAutoLayoutRef = useRef(null);
   const [showDataPanel, setShowDataPanel] = useState(false);
 
   const { zones, loading: zonesLoading, refetch: refetchZones } = useZones();
-  const activeZone = useMemo(() => zones.find((z) => String(z.id) === String(activeZoneId)) || null, [zones, activeZoneId]);
-  const { nodeTypes, refetch: refetchNodeTypes } = useNodeTypes();
-  const { meterTypes, refetch: refetchMeterTypes } = useMeterTypes();
+  const { nodeTypes } = useNodeTypes();
+  const { meterTypes } = useMeterTypes();
   const { totals, loading: totalsLoading, refetch: refetchTotals } = useTotals(activeZoneId, refreshKey);
 
   useEffect(() => {
@@ -86,6 +86,16 @@ export default function Dashboard() {
     };
   }, []);
 
+  useEffect(() => {
+    if (pendingAutoLayoutRef.current && flowDiagramRef.current) {
+      const dir = pendingAutoLayoutRef.current;
+      pendingAutoLayoutRef.current = null;
+      flowDiagramRef.current.waitForLoad().then(() => {
+        setTimeout(() => flowDiagramRef.current?.runAutoLayout(dir), 100);
+      });
+    }
+  }, [refreshKey]);
+
   const handleZoneChange = (e) => {
     const zoneId = e.target.value || "";
     setActiveZoneId(zoneId);
@@ -117,6 +127,7 @@ export default function Dashboard() {
   }, []);
 
   const handleNodeCreate = useCallback(async () => {
+    setShowDataPanel(false);
     if (!activeZoneId) {
       showToast("Pilih zona terlebih dahulu", "warning");
       return;
@@ -143,6 +154,16 @@ export default function Dashboard() {
           <img src="/logo_pdm.png" alt="Logo" className="w-7 h-7 object-contain" />
         </button>
         <div className="flex-1" />
+        <button
+          onClick={async () => {
+            await logout();
+            navigate("/view", { replace: true });
+          }}
+          className="w-10 h-10 flex items-center justify-center rounded-lg cursor-pointer border-none bg-transparent text-text-muted hover:bg-bg-hover hover:text-text-secondary transition-colors"
+          title="Logout"
+        >
+          <span className="text-lg">🚪</span>
+        </button>
         <button
           onClick={() => setTheme(theme === "light" ? "dark" : "light")}
           className="w-10 h-10 flex items-center justify-center rounded-lg cursor-pointer border-none bg-transparent text-text-muted hover:bg-bg-hover hover:text-text-secondary transition-colors"
@@ -195,7 +216,6 @@ export default function Dashboard() {
           ref={flowDiagramRef}
           activeZoneId={activeZoneId}
           onNodeEdit={handleNodeEdit}
-          onNodeInputData={handleNodeEdit}
           onNodeRefresh={handleNodeRefresh}
           onNodeUnlock={handleNodeUnlock}
           refreshKey={refreshKey}
@@ -231,19 +251,12 @@ export default function Dashboard() {
           >
             📊 Kelola Data
           </button>
+          <a href="/dashboard/master-data" className="flex items-center gap-1.5 px-3 py-1.5 bg-bg-card rounded-lg shadow-panel border border-border text-xs font-semibold text-text-primary hover:bg-bg-hover transition-colors no-underline">
+            🗂️ Master Data
+          </a>
           <a href="/dashboard/analytics" className="flex items-center gap-1.5 px-3 py-1.5 bg-bg-card rounded-lg shadow-panel border border-border text-xs font-semibold text-text-primary hover:bg-bg-hover transition-colors no-underline">
             📈 Analytics
           </a>
-          <button
-            onClick={async () => {
-              await logout();
-              navigate("/view", { replace: true });
-            }}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-bg-card rounded-lg shadow-panel border border-border text-xs font-semibold text-text-primary hover:bg-bg-hover transition-colors cursor-pointer"
-            title="Logout"
-          >
-            🚪 Logout
-          </button>
         </div>
       </div>
 
@@ -268,13 +281,11 @@ export default function Dashboard() {
         onClose={() => setShowDataPanel(false)}
         zones={zones}
         onZonesSaved={refetchZones}
-        onNodeTypesSaved={refetchNodeTypes}
-        onMeterTypesSaved={refetchMeterTypes}
         onRefresh={handleSave}
         activeZoneId={activeZoneId}
         onNodeEdit={handleNodeEdit}
-        onNodeInputData={handleNodeEdit}
         onNodeCreate={handleNodeCreate}
+        onImportWithLayout={() => { handleSave(); pendingAutoLayoutRef.current = "LR"; }}
       />
     </div>
   );

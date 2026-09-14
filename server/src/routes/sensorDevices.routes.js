@@ -2,12 +2,8 @@ const express = require('express');
 const router = express.Router();
 const { apiResponse } = require('../utils/formatters');
 const { sensorDevice: sensorDeviceService } = require('../services');
-const { authenticate, requireRole } = require('../middleware/auth');
+const { authenticate, requireRole, getActorId } = require('../middleware/auth');
 const { handleError } = require('../middleware/errorHandler');
-
-function getActorId(req) {
-  return req.user?.id || 'ANONYMOUS';
-}
 
 // GET /sensor-devices - List sensor devices
 router.get('/', authenticate, async (req, res) => {

@@ -72,4 +72,29 @@ router.get('/nrw-history', authenticate, async (req, res) => {
   }
 });
 
+router.get('/nodes', authenticate, async (req, res) => {
+  try {
+    const { zoneId } = req.query;
+    const csv = await exportService.exportNodesToCsv(zoneId);
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename="nodes-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.send(csv);
+  } catch (error) {
+    console.error('Export nodes error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+router.get('/zones', authenticate, async (req, res) => {
+  try {
+    const csv = await exportService.exportZonesToCsv();
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename="zones-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.send(csv);
+  } catch (error) {
+    console.error('Export zones error:', error);
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 module.exports = router;

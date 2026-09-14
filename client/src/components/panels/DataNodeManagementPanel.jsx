@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef } from "react";
 import api from "../../api/axios";
-import { Tabs, TabPanel, Button, Input, Select } from "../ui";
+import { Tabs, TabPanel, Button } from "../ui";
 import { useToast } from "../../context/ToastContext";
+import TopologyWizard from "../import/TopologyWizard";
 
 const DATA_MODES = ["AUTO", "HYBRID", "MANUAL"];
-const CATEGORIES = ["Produksi", "Distribusi", "Interkoneksi", "DMA", "Lainnya"];
 
 function StatusDot({ node }) {
   let color = "bg-[#4CAF50]";
@@ -73,11 +73,13 @@ function DataModeSelect({ node, onSaved }) {
   );
 }
 
-function NodesTab({ zoneId, onEdit, onInputData, onRefresh, onUnlock: _onUnlock, onNodeCreate, refreshKey }) {
+function NodesTab({ zoneId, onEdit, onRefresh, onUnlock: _onUnlock, onNodeCreate, refreshKey, zones = [] }) {
   const [nodes, setNodes] = useState([]);
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
   const [loading, setLoading] = useState(true);
+  const [selectedIds, setSelectedIds] = useState(new Set());
+  const [bulkActionLoading, setBulkActionLoading] = useState(false);
   const { showToast } = useToast();
 
   useEffect(() => {
@@ -127,6 +129,54 @@ function NodesTab({ zoneId, onEdit, onInputData, onRefresh, onUnlock: _onUnlock,
     }
   }
 
+  function toggleSelect(id) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleSelectAll() {
+    setSelectedIds((prev) => {
+      if (prev.size === filtered.length) return new Set();
+      return new Set(filtered.map((n) => n.id));
+    });
+  }
+
+  async function handleBulkDelete() {
+    if (!confirm(`Hapus ${selectedIds.size} node yang dipilih?`)) return;
+    setBulkActionLoading(true);
+    try {
+      await api.delete("/nodes/bulk-delete", { data: { ids: Array.from(selectedIds) } });
+      showToast(`${selectedIds.size} node berhasil dihapus`, "success");
+      setSelectedIds(new Set());
+      loadNodes();
+      onRefresh?.();
+    } catch (e) {
+      showToast("Gagal hapus: " + (e.response?.data?.error || e.message), "error");
+    } finally {
+      setBulkActionLoading(false);
+    }
+  }
+
+  async function handleBulkMoveZone(targetZoneId) {
+    if (!targetZoneId) return;
+    setBulkActionLoading(true);
+    try {
+      await api.put("/nodes/bulk-update-zone", { ids: Array.from(selectedIds), zoneId: targetZoneId });
+      showToast(`${selectedIds.size} node dipindahkan`, "success");
+      setSelectedIds(new Set());
+      loadNodes();
+      onRefresh?.();
+    } catch (e) {
+      showToast("Gagal pindah zona: " + (e.response?.data?.error || e.message), "error");
+    } finally {
+      setBulkActionLoading(false);
+    }
+  }
+
   const filtered = nodes.filter((n) => {
     const matchSearch = n.name.toLowerCase().includes(search.toLowerCase()) || n.nodeId?.toLowerCase().includes(search.toLowerCase());
     if (!matchSearch) return false;
@@ -164,6 +214,9 @@ function NodesTab({ zoneId, onEdit, onInputData, onRefresh, onUnlock: _onUnlock,
           <table className="w-full text-xs">
             <thead>
               <tr className="border-b border-border">
+                <th className="px-2 py-2 w-8">
+                  <input type="checkbox" checked={filtered.length > 0 && selectedIds.size === filtered.length} onChange={toggleSelectAll} className="cursor-pointer" />
+                </th>
                 <th className="px-2 py-2 text-left text-text-muted font-semibold">Status</th>
                 <th className="px-2 py-2 text-left text-text-muted font-semibold">Node ID</th>
                 <th className="px-2 py-2 text-left text-text-muted font-semibold">Nama</th>
@@ -176,7 +229,10 @@ function NodesTab({ zoneId, onEdit, onInputData, onRefresh, onUnlock: _onUnlock,
             </thead>
             <tbody>
               {filtered.map((node) => (
-                <tr key={node.id} className="border-b border-border-light hover:bg-bg-hover">
+                <tr key={node.id} className={`border-b border-border-light hover:bg-bg-hover ${selectedIds.has(node.id) ? 'bg-primary/5' : ''}`}>
+                  <td className="px-2 py-2">
+                    <input type="checkbox" checked={selectedIds.has(node.id)} onChange={() => toggleSelect(node.id)} className="cursor-pointer" />
+                  </td>
                   <td className="px-2 py-2">
                     <StatusDot node={node} />
                   </td>
@@ -204,9 +260,6 @@ function NodesTab({ zoneId, onEdit, onInputData, onRefresh, onUnlock: _onUnlock,
                           <button onClick={() => onEdit?.(node)} className="text-[10px] px-1.5 py-0.5 rounded bg-primary/20 text-primary border border-primary/30 cursor-pointer hover:bg-primary/30" title="Edit">
                             ✏️
                           </button>
-                          <button onClick={() => onInputData?.(node)} className="text-[10px] px-1.5 py-0.5 rounded bg-success/20 text-success border border-success/30 cursor-pointer hover:bg-success/30" title="Input Data">
-                            📊
-                          </button>
                           <button onClick={() => handleLockToggle(node)} className="text-[10px] px-1.5 py-0.5 rounded bg-warning/20 text-warning border border-warning/30 cursor-pointer hover:bg-warning/30" title="Lock">
                             🔒
                           </button>
@@ -225,6 +278,22 @@ function NodesTab({ zoneId, onEdit, onInputData, onRefresh, onUnlock: _onUnlock,
           </table>
         </div>
       )}
+      {selectedIds.size > 0 && (
+        <div className="flex items-center gap-2 p-2 rounded-lg bg-primary/5 border border-primary/20">
+          <span className="text-[10px] font-semibold text-primary">{selectedIds.size} dipilih</span>
+          <div className="flex-1" />
+          <select onChange={(e) => { if (e.target.value) handleBulkMoveZone(e.target.value); e.target.value = ''; }} className="input-base text-[10px] py-1 px-2 w-32" disabled={bulkActionLoading}>
+            <option value="">Pindah Zona</option>
+            {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
+          </select>
+          <button onClick={handleBulkDelete} disabled={bulkActionLoading} className="text-[10px] px-2 py-1 rounded bg-error/20 text-error border border-error/30 cursor-pointer hover:bg-error/30 disabled:opacity-50">
+            {bulkActionLoading ? '...' : '🗑️ Hapus'}
+          </button>
+          <button onClick={() => setSelectedIds(new Set())} className="text-[10px] px-2 py-1 rounded bg-bg-sidebar border border-border text-text-muted cursor-pointer hover:bg-bg-hover">
+            ✕ Batal
+          </button>
+        </div>
+      )}
       <div className="text-[10px] text-text-muted">{filtered.length} node</div>
     </div>
   );
@@ -241,7 +310,7 @@ function ZoneTab({ zones, onSaved }) {
   const [operatingHoursEnd, setOperatingHoursEnd] = useState(22);
   const [loading, setLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [editingZone, setEditingZone] = useState(null);
+  const [editingZoneId, setEditingZoneId] = useState(null);
   const { showToast } = useToast();
 
   function resetForm() {
@@ -253,12 +322,12 @@ function ZoneTab({ zones, onSaved }) {
     setMaxPressure(5.5);
     setOperatingHoursStart(6);
     setOperatingHoursEnd(22);
-    setEditingZone(null);
+    setEditingZoneId(null);
     setShowForm(false);
   }
 
   function openEdit(zone) {
-    setEditingZone(zone);
+    setEditingZoneId(zone.id);
     setNewName(zone.name);
     setNewCode(zone.code);
     setNewDesc(zone.description || "");
@@ -291,8 +360,8 @@ function ZoneTab({ zones, onSaved }) {
         },
       };
 
-      if (editingZone) {
-        await api.put("/zones/" + editingZone.id, payload);
+      if (editingZoneId) {
+        await api.put("/zones/" + editingZoneId, payload);
         showToast("Zona berhasil diupdate", "success");
       } else {
         await api.post("/zones", payload);
@@ -312,10 +381,59 @@ function ZoneTab({ zones, onSaved }) {
     try {
       await api.delete("/zones/" + id);
       showToast("Zona berhasil dihapus", "success");
+      if (editingZoneId === id) resetForm();
       onSaved?.();
     } catch (e) {
       showToast("Gagal hapus: " + (e.response?.data?.error || e.message), "error");
     }
+  }
+
+  function renderForm() {
+    return (
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3 p-3 rounded-xl bg-bg-card border border-border-light">
+        <div className="text-[10px] font-semibold text-text-muted uppercase tracking-wider">
+          {editingZoneId ? "Edit Zona" : "Tambah Zona Baru"}
+        </div>
+        <div className="flex gap-2">
+          <input type="text" value={newCode} onChange={(e) => setNewCode(e.target.value)} placeholder="Kode (Z1)" className="input-base text-xs w-24" required />
+          <input type="text" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nama Zona" className="input-base text-xs flex-1" required />
+        </div>
+        <textarea value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Deskripsi (opsional)" className="input-base text-xs" rows={2} />
+        <div className="text-[10px] font-semibold text-text-muted uppercase tracking-wider border-t border-border pt-2">
+          Konfigurasi DMA
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="text-[10px] text-text-muted">Target NRW (%)</label>
+            <input type="number" step="0.1" min="0" max="100" value={targetNRW} onChange={(e) => setTargetNRW(e.target.value)} className="input-base text-xs w-full" />
+          </div>
+          <div>
+            <label className="text-[10px] text-text-muted">Jam Operasi</label>
+            <div className="flex items-center gap-1">
+              <input type="number" min="0" max="23" value={operatingHoursStart} onChange={(e) => setOperatingHoursStart(e.target.value)} className="input-base text-xs w-12" />
+              <span className="text-text-muted">-</span>
+              <input type="number" min="0" max="23" value={operatingHoursEnd} onChange={(e) => setOperatingHoursEnd(e.target.value)} className="input-base text-xs w-12" />
+            </div>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className="text-[10px] text-text-muted">Tekanan Min (bar)</label>
+            <input type="number" step="0.1" min="0" value={minPressure} onChange={(e) => setMinPressure(e.target.value)} className="input-base text-xs w-full" />
+          </div>
+          <div>
+            <label className="text-[10px] text-text-muted">Tekanan Max (bar)</label>
+            <input type="number" step="0.1" min="0" value={maxPressure} onChange={(e) => setMaxPressure(e.target.value)} className="input-base text-xs w-full" />
+          </div>
+        </div>
+        <div className="flex gap-2 justify-end">
+          <Button type="button" variant="ghost" size="sm" onClick={resetForm}>Batal</Button>
+          <Button type="submit" variant="primary" size="sm" disabled={loading}>
+            {loading ? "Menyimpan..." : "Simpan"}
+          </Button>
+        </div>
+      </form>
+    );
   }
 
   return (
@@ -326,466 +444,25 @@ function ZoneTab({ zones, onSaved }) {
         </Button>
       )}
 
-      {showForm && (
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3 p-3 rounded-xl bg-bg-card border border-border-light">
-          <div className="text-[10px] font-semibold text-text-muted uppercase tracking-wider">
-            {editingZone ? "Edit Zona" : "Tambah Zona Baru"}
-          </div>
-          <div className="flex gap-2">
-            <input type="text" value={newCode} onChange={(e) => setNewCode(e.target.value)} placeholder="Kode (Z1)" className="input-base text-xs w-24" required />
-            <input type="text" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nama Zona" className="input-base text-xs flex-1" required />
-          </div>
-          <textarea value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Deskripsi (opsional)" className="input-base text-xs" rows={2} />
-
-          <div className="text-[10px] font-semibold text-text-muted uppercase tracking-wider border-t border-border pt-2">
-            Konfigurasi DMA
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="text-[10px] text-text-muted">Target NRW (%)</label>
-              <input type="number" step="0.1" min="0" max="100" value={targetNRW} onChange={(e) => setTargetNRW(e.target.value)} className="input-base text-xs w-full" />
-            </div>
-            <div>
-              <label className="text-[10px] text-text-muted">Jam Operasi</label>
-              <div className="flex items-center gap-1">
-                <input type="number" min="0" max="23" value={operatingHoursStart} onChange={(e) => setOperatingHoursStart(e.target.value)} className="input-base text-xs w-12" />
-                <span className="text-text-muted">-</span>
-                <input type="number" min="0" max="23" value={operatingHoursEnd} onChange={(e) => setOperatingHoursEnd(e.target.value)} className="input-base text-xs w-12" />
-              </div>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="text-[10px] text-text-muted">Tekanan Min (bar)</label>
-              <input type="number" step="0.1" min="0" value={minPressure} onChange={(e) => setMinPressure(e.target.value)} className="input-base text-xs w-full" />
-            </div>
-            <div>
-              <label className="text-[10px] text-text-muted">Tekanan Max (bar)</label>
-              <input type="number" step="0.1" min="0" value={maxPressure} onChange={(e) => setMaxPressure(e.target.value)} className="input-base text-xs w-full" />
-            </div>
-          </div>
-
-          <div className="flex gap-2 justify-end">
-            <Button type="button" variant="ghost" size="sm" onClick={resetForm}>Batal</Button>
-            <Button type="submit" variant="primary" size="sm" disabled={loading}>
-              {loading ? "Menyimpan..." : "Simpan"}
-            </Button>
-          </div>
-        </form>
-      )}
+      {showForm && !editingZoneId && renderForm()}
 
       <div className="flex flex-col gap-2">
         {zones.map((z) => (
-          <div key={z.id} className="flex items-center gap-2.5 p-3 rounded-xl bg-bg-card border border-border-light">
-            <span className="text-sm">📍</span>
-            <div className="flex-1 min-w-0">
-              <div className="text-xs font-semibold text-text-primary truncate">{z.name}</div>
-              <div className="text-[10px] text-text-muted">{z.code} {z.dmaConfig?.targetNRW ? `• NRW: ${z.dmaConfig.targetNRW}%` : ''}</div>
+          <div key={z.id} className="flex flex-col">
+            <div className="flex items-center gap-2.5 p-3 rounded-xl bg-bg-card border border-border-light">
+              <span className="text-sm">📍</span>
+              <div className="flex-1 min-w-0">
+                <div className="text-xs font-semibold text-text-primary truncate">{z.name}</div>
+                <div className="text-[10px] text-text-muted">{z.code} {z.dmaConfig?.targetNRW ? `• NRW: ${z.dmaConfig.targetNRW}%` : ''}</div>
+              </div>
+              <button onClick={() => openEdit(z)} className="text-text-faint hover:text-primary text-sm bg-transparent border-none cursor-pointer" title="Edit">✏️</button>
+              <button onClick={() => handleDelete(z.id)} className="text-text-faint hover:text-error text-sm bg-transparent border-none cursor-pointer" title="Hapus">🗑</button>
             </div>
-            <button onClick={() => openEdit(z)} className="text-text-faint hover:text-primary text-sm bg-transparent border-none cursor-pointer" title="Edit">✏️</button>
-            <button onClick={() => handleDelete(z.id)} className="text-text-faint hover:text-error text-sm bg-transparent border-none cursor-pointer" title="Hapus">🗑</button>
+            {showForm && editingZoneId === z.id && renderForm()}
           </div>
         ))}
         {zones.length === 0 && <div className="text-center py-6 text-text-muted text-xs">Tidak ada zona</div>}
       </div>
-    </div>
-  );
-}
-
-function MasterTab({ onSaved }) {
-  const [activeTab, setActiveTab] = useState("nodeTypes");
-  const [nodeTypes, setNodeTypes] = useState([]);
-  const [meterTypes, setMeterTypes] = useState([]);
-  const [editing, setEditing] = useState(null);
-  const [showForm, setShowForm] = useState(false);
-  const [error, setError] = useState("");
-  const { showToast } = useToast();
-
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  async function loadData() {
-    try {
-      const [ntRes, mtRes] = await Promise.all([api.get("/node-types"), api.get("/meter-types")]);
-      setNodeTypes(ntRes.data);
-      setMeterTypes(mtRes.data);
-    } catch (e) {
-      setError(e.message);
-    }
-  }
-
-  function openAdd() {
-    setEditing(null);
-    setShowForm(true);
-    setError("");
-  }
-  function openEdit(item) {
-    setEditing(item);
-    setShowForm(true);
-    setError("");
-  }
-  function closeForm() {
-    setShowForm(false);
-    setEditing(null);
-    setError("");
-  }
-
-  async function handleDelete(id, type) {
-    if (!confirm("Yakin hapus?")) return;
-    try {
-      await api.delete(`/${type}/${id}`);
-      if (type === "node-types") setNodeTypes((p) => p.filter((t) => t.id !== id));
-      else setMeterTypes((p) => p.filter((t) => t.id !== id));
-      onSaved?.();
-    } catch (e) {
-      showToast("Gagal hapus: " + (e.response?.data?.error || e.message), "error");
-    }
-  }
-
-  const tabs = [
-    { id: "nodeTypes", label: "Tipe Node", icon: "🔵" },
-    { id: "meterTypes", label: "Tipe Meter", icon: "🔧" },
-  ];
-
-  return (
-    <div className="flex flex-col gap-3">
-      <Tabs
-        tabs={tabs}
-        activeTab={activeTab}
-        onTabChange={(id) => {
-          setActiveTab(id);
-          closeForm();
-        }}
-      />
-      {error && <div className="p-3 bg-error-light border border-error/30 rounded-md text-xs text-error">{error}</div>}
-
-      <TabPanel active={activeTab === "nodeTypes"}>
-        <div className="flex justify-between items-center mb-3">
-          <span className="text-xs font-semibold text-text-primary">{nodeTypes.length} Tipe Node</span>
-          <Button variant="primary" size="sm" onClick={openAdd}>
-            + Tambah
-          </Button>
-        </div>
-        {showForm && activeTab === "nodeTypes" && (
-          <NodeTypeForm
-            item={editing}
-            onError={setError}
-            onSaved={(d) => {
-              setNodeTypes(d);
-              closeForm();
-              onSaved?.();
-            }}
-            onCancel={closeForm}
-          />
-        )}
-        <div className="flex flex-col gap-2">
-          {nodeTypes.map((t) => (
-            <div key={t.id} className="flex items-center gap-2.5 p-3 rounded-xl bg-bg-card border border-border-light">
-              <div className="w-4 h-4 rounded-md flex-shrink-0" style={{ background: t.color }} />
-              <div className="flex-1 min-w-0">
-                <div className="text-xs font-semibold text-text-primary">
-                  [{t.code}] {t.name}
-                </div>
-                <div className="text-[10px] text-text-muted">
-                  {t.category || "-"} {t.description ? `• ${t.description}` : ""}
-                </div>
-              </div>
-              <Button variant="ghost" size="sm" onClick={() => openEdit(t)}>
-                ✎
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => handleDelete(t.id, "node-types")} className="text-error hover:bg-error-light">
-                ✕
-              </Button>
-            </div>
-          ))}
-        </div>
-      </TabPanel>
-
-      <TabPanel active={activeTab === "meterTypes"}>
-        <div className="flex justify-between items-center mb-3">
-          <span className="text-xs font-semibold text-text-primary">{meterTypes.length} Tipe Meter</span>
-          <Button variant="primary" size="sm" onClick={openAdd}>
-            + Tambah
-          </Button>
-        </div>
-        {showForm && activeTab === "meterTypes" && (
-          <MeterTypeForm
-            item={editing}
-            onError={setError}
-            onSaved={(d) => {
-              setMeterTypes(d);
-              closeForm();
-              onSaved?.();
-            }}
-            onCancel={closeForm}
-          />
-        )}
-        <div className="flex flex-col gap-2">
-          {meterTypes.map((m) => (
-            <div key={m.id} className="flex items-center gap-2.5 p-3 rounded-xl bg-bg-card border border-border-light">
-              <span className="text-lg flex-shrink-0">{m.icon || "📊"}</span>
-              <div className="flex-1 min-w-0">
-                <div className="text-xs font-semibold text-text-primary">
-                  [{m.code}] {m.name}
-                </div>
-                <div className="text-[10px] text-text-muted">
-                  {m.category || "-"} {m.description ? `• ${m.description}` : ""}
-                </div>
-              </div>
-              <Button variant="ghost" size="sm" onClick={() => openEdit(m)}>
-                ✎
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => handleDelete(m.id, "meter-types")} className="text-error hover:bg-error-light">
-                ✕
-              </Button>
-            </div>
-          ))}
-        </div>
-      </TabPanel>
-    </div>
-  );
-}
-
-function NodeTypeForm({ item, onError, onSaved, onCancel }) {
-  const [form, setForm] = useState({ code: "", name: "", color: "#1976D2", category: "", description: "" });
-  const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (item) setForm({ code: item.code || "", name: item.name || "", color: item.color || "#1976D2", category: item.category || "", description: item.description || "" });
-  }, [item]);
-
-  async function handleSubmit(e) {
-    e.preventDefault();
-    if (!form.code.trim() || !form.name.trim()) {
-      onError("Code & Nama harus diisi");
-      return;
-    }
-    setSubmitting(true);
-    try {
-      item ? await api.put(`/node-types/${item.id}`, form) : await api.post("/node-types", form);
-      const listRes = await api.get("/node-types");
-      onSaved(listRes.data);
-    } catch (e) {
-      onError(e.response?.data?.error || e.message);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="bg-bg-badge rounded-lg p-3.5 mb-3 border border-border">
-      <div className="grid grid-cols-3 gap-2.5 mb-2.5">
-        <Input label="Code *" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="mis. RS" />
-        <div className="col-span-2">
-          <Input label="Nama *" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ready Scada" />
-        </div>
-      </div>
-      <div className="grid grid-cols-3 gap-2.5 mb-2.5">
-        <div>
-          <label htmlFor="nt-color" className="text-[10px] font-semibold text-text-muted mb-1 block">
-            Warna
-          </label>
-          <input id="nt-color" type="color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} className="w-full h-8 p-1 border border-border rounded-md cursor-pointer" />
-        </div>
-        <div className="col-span-2">
-          <Select label="Kategori" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
-            <option value="">--</option>
-            {CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </Select>
-        </div>
-      </div>
-      <Input label="Deskripsi" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Opsional" />
-      <div className="flex gap-1.5 mt-3">
-        <Button type="submit" variant="primary" className="flex-1" disabled={submitting}>
-          {submitting ? "..." : item ? "Simpan" : "Tambah"}
-        </Button>
-        <Button type="button" variant="secondary" onClick={onCancel}>
-          Batal
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-function MeterTypeForm({ item, onError, onSaved, onCancel }) {
-  const [form, setForm] = useState({ code: "", name: "", icon: "📊", category: "", description: "" });
-  const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (item) setForm({ code: item.code || "", name: item.name || "", icon: item.icon || "📊", category: item.category || "", description: item.description || "" });
-  }, [item]);
-
-  async function handleSubmit(e) {
-    e.preventDefault();
-    if (!form.code.trim() || !form.name.trim()) {
-      onError("Code & Nama harus diisi");
-      return;
-    }
-    setSubmitting(true);
-    try {
-      item ? await api.put(`/meter-types/${item.id}`, form) : await api.post("/meter-types", form);
-      const listRes = await api.get("/meter-types");
-      onSaved(listRes.data);
-    } catch (e) {
-      onError(e.response?.data?.error || e.message);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="bg-bg-badge rounded-lg p-3.5 mb-3 border border-border">
-      <div className="grid grid-cols-3 gap-2.5 mb-2.5">
-        <Input label="Code *" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="mis. EM" />
-        <div className="col-span-2">
-          <Input label="Nama *" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Electromagnetic" />
-        </div>
-      </div>
-      <div className="grid grid-cols-3 gap-2.5 mb-2.5">
-        <div>
-          <label htmlFor="mt-icon" className="text-[10px] font-semibold text-text-muted mb-1 block">
-            Ikon
-          </label>
-          <input id="mt-icon" type="text" maxLength={2} value={form.icon} onChange={(e) => setForm({ ...form, icon: e.target.value })} className="input-base text-lg w-full" placeholder="📊" />
-          <p className="text-[10px] text-text-faint mt-0.5">Emoji max 2 char</p>
-        </div>
-        <Select label="Kategori" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
-          <option value="">--</option>
-          {CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </Select>
-        <div>
-          <Input label="Deskripsi" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Opsional" />
-        </div>
-      </div>
-      <div className="flex gap-1.5 mt-3">
-        <Button type="submit" variant="primary" className="flex-1" disabled={submitting}>
-          {submitting ? "..." : item ? "Simpan" : "Tambah"}
-        </Button>
-        <Button type="button" variant="secondary" onClick={onCancel}>
-          Batal
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-function DataTab({ zoneId, onSaved }) {
-  const [nodes, setNodes] = useState([]);
-  const [selectedNodeId, setSelectedNodeId] = useState("");
-  const [form, setForm] = useState({ produksi: 0, distribusi: 0, billed: 0, debitAir: "", pemakaian: "" });
-  const [errors, setErrors] = useState({});
-  const [serverError, setServerError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const { showToast } = useToast();
-
-  useEffect(() => {
-    loadNodes();
-  }, [zoneId]);
-
-  async function loadNodes() {
-    setLoading(true);
-    try {
-      const url = zoneId ? "/nodes?zoneId=" + zoneId : "/nodes";
-      const res = await api.get(url);
-      setNodes(res.data);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    if (!selectedNodeId) return;
-    const node = nodes.find((n) => String(n.id) === String(selectedNodeId));
-    if (node?.reading) {
-      setForm({
-        produksi: node.reading.produksi ?? 0,
-        distribusi: node.reading.distribusi ?? 0,
-        billed: node.reading.billed ?? 0,
-        debitAir: node.reading.debitAir ?? "",
-        pemakaian: node.reading.pemakaian ?? "",
-      });
-    }
-  }, [selectedNodeId, nodes]);
-
-  const handleChange = (field, value) => {
-    setForm((f) => ({ ...f, [field]: value }));
-    if (errors[field]) setErrors((e) => ({ ...e, [field]: "" }));
-    setServerError("");
-  };
-
-  const validate = () => {
-    const e = {};
-    if (Number.isNaN(Number.parseFloat(form.produksi))) e.produksi = "Wajib diisi";
-    if (Number.isNaN(Number.parseFloat(form.distribusi))) e.distribusi = "Wajib diisi";
-    if (Number.isNaN(Number.parseFloat(form.billed))) e.billed = "Wajib diisi";
-    setErrors(e);
-    return Object.keys(e).length === 0;
-  };
-
-  async function handleSubmit(e) {
-    e.preventDefault();
-    if (!selectedNodeId) {
-      setServerError("Pilih node terlebih dahulu");
-      return;
-    }
-    if (!validate()) return;
-    setSubmitting(true);
-    try {
-      await api.put(`/readings/${selectedNodeId}`, form);
-      showToast("Data berhasil disimpan", "success");
-      onSaved?.();
-    } catch (error) {
-      setServerError(error.response?.data?.error || error.message);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      <div>
-        <label htmlFor="reading-node-select" className="text-[10px] font-semibold text-text-muted mb-1 block">
-          Pilih Node
-        </label>
-        <select id="reading-node-select" value={selectedNodeId} onChange={(e) => setSelectedNodeId(e.target.value)} className="input-base text-xs w-full" disabled={loading}>
-          <option value="">-- Pilih Node --</option>
-          {nodes.map((n) => (
-            <option key={n.id} value={n.id}>
-              [{n.nodeId}] {n.name}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {selectedNodeId && (
-        <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-          {serverError && <div className="p-3 bg-error-light border border-error/30 rounded-md text-xs text-error">{serverError}</div>}
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="Produksi (L/s)" required type="number" step="0.01" value={form.produksi} onChange={(e) => handleChange("produksi", e.target.value)} error={errors.produksi} />
-            <Input label="Distribusi (L/s)" required type="number" step="0.01" value={form.distribusi} onChange={(e) => handleChange("distribusi", e.target.value)} error={errors.distribusi} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="Billed (L/s)" required type="number" step="0.01" value={form.billed} onChange={(e) => handleChange("billed", e.target.value)} error={errors.billed} />
-            <Input label="Pemakaian (L/s)" type="number" step="0.01" value={form.pemakaian} onChange={(e) => handleChange("pemakaian", e.target.value)} />
-          </div>
-          <Input label="Debit Air (l/det)" type="number" step="0.01" value={form.debitAir} onChange={(e) => handleChange("debitAir", e.target.value)} />
-          <Button type="submit" variant="primary" className="flex-1" disabled={submitting}>
-            {submitting ? "Menyimpan..." : "Simpan"}
-          </Button>
-        </form>
-      )}
     </div>
   );
 }
@@ -795,6 +472,7 @@ function ImportTab({ onImported }) {
   const [preview, setPreview] = useState([]);
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState(null);
+  const [showWizard, setShowWizard] = useState(false);
   const fileInputRef = useRef(null);
   const { showToast } = useToast();
 
@@ -832,7 +510,10 @@ function ImportTab({ onImported }) {
       const res = await api.post("/import/nodes", formData, { headers: { "Content-Type": "multipart/form-data" } });
       setResult(res.data);
       showToast(`Import selesai: ${res.data.created} dibuat, ${res.data.skipped} dilewati`, "success");
-      if (res.data.created > 0) onImported?.();
+      if (res.data.created > 0) {
+        setShowWizard(true);
+        onImported?.();
+      }
     } catch (e) {
       showToast("Gagal import: " + (e.response?.data?.error || e.message), "error");
     } finally {
@@ -929,106 +610,19 @@ function ImportTab({ onImported }) {
           {importing ? "Mengimport..." : "Import"}
         </Button>
       </div>
+
+      <TopologyWizard
+        isOpen={showWizard}
+        onClose={() => setShowWizard(false)}
+        onCreated={() => { setShowWizard(false); onImportWithLayout?.(); }}
+        importResult={result}
+        zoneId={null}
+      />
     </div>
   );
 }
 
-function AuditTab() {
-  const [logs, setLogs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState("");
-  const [limit, setLimit] = useState(30);
-
-  useEffect(() => {
-    loadLogs();
-  }, [limit, filter]);
-
-  async function loadLogs() {
-    setLoading(true);
-    try {
-      const params = { limit };
-      if (filter) params.entityType = filter;
-      const res = await api.get("/audit", { params });
-      setLogs(res.data || []);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  const ACTION_LABELS = {
-    CREATE: { label: "Dibuat", color: "text-green-600", bg: "bg-green-50" },
-    UPDATE: { label: "Diubah", color: "text-blue-600", bg: "bg-blue-50" },
-    DELETE: { label: "Dihapus", color: "text-red-600", bg: "bg-red-50" },
-    LOCK: { label: "Dikunci", color: "text-yellow-600", bg: "bg-yellow-50" },
-    UNLOCK: { label: "Dibuka", color: "text-green-600", bg: "bg-green-50" },
-    REFRESH: { label: "Refresh", color: "text-blue-600", bg: "bg-blue-50" },
-    SOFT_DELETE: { label: "Hapus", color: "text-red-600", bg: "bg-red-50" },
-    POSITION_UPDATE: { label: "Posisi", color: "text-gray-600", bg: "bg-gray-50" },
-    SCADA_CODE_UPDATE: { label: "SCADA", color: "text-purple-600", bg: "bg-purple-50" },
-  };
-
-  function formatTime(dateStr) {
-    const d = new Date(dateStr);
-    const now = new Date();
-    const diffMs = now - d;
-    const diffMin = Math.floor(diffMs / 60000);
-    if (diffMin < 1) return "Baru saja";
-    if (diffMin < 60) return `${diffMin}m lalu`;
-    const diffHr = Math.floor(diffMin / 60);
-    if (diffHr < 24) return `${diffHr}j lalu`;
-    return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <select value={filter} onChange={(e) => setFilter(e.target.value)} className="input-base text-xs flex-1">
-          <option value="">Semua Tipe</option>
-          <option value="node">Node</option>
-          <option value="edge">Edge</option>
-          <option value="zone">Zona</option>
-          <option value="reading">Reading</option>
-        </select>
-        <Button variant="secondary" size="sm" onClick={loadLogs}>
-          🔄
-        </Button>
-      </div>
-
-      <div className="flex flex-col gap-2 max-h-[50vh] overflow-y-auto">
-        {loading ? (
-          <div className="text-center py-6 text-text-muted text-xs">Memuat...</div>
-        ) : logs.length === 0 ? (
-          <div className="text-center py-6 text-text-muted text-xs">Tidak ada log</div>
-        ) : (
-          logs.map((log) => {
-            const action = ACTION_LABELS[log.action] || { label: log.action, color: "text-gray-600", bg: "bg-gray-50" };
-            return (
-              <div key={log.id} className="p-2.5 rounded-lg bg-bg-card border border-border-light text-xs">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${action.color} ${action.bg}`}>{action.label}</span>
-                  <span className="font-semibold text-text-primary">{log.entityType}</span>
-                  <span className="text-text-muted">#{log.entityId}</span>
-                </div>
-                <div className="flex items-center justify-between text-text-muted">
-                  <span>oleh {log.actorId || "system"}</span>
-                  <span>{formatTime(log.createdAt)}</span>
-                </div>
-              </div>
-            );
-          })
-        )}
-      </div>
-
-      <Button variant="secondary" size="sm" onClick={() => setLimit((l) => l + 30)}>
-        Muat Lebih Banyak
-      </Button>
-    </div>
-  );
-}
-
-export default function DataNodeManagementPanel({ isOpen, onClose, zones, onZonesSaved, onNodeTypesSaved, onMeterTypesSaved, onRefresh, activeZoneId, onNodeEdit, onNodeInputData, onNodeCreate }) {
+export default function DataNodeManagementPanel({ isOpen, onClose, zones, onZonesSaved, onRefresh, activeZoneId, onNodeEdit, onNodeCreate, onImportWithLayout }) {
   const [activeTab, setActiveTab] = useState("nodes");
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -1037,10 +631,7 @@ export default function DataNodeManagementPanel({ isOpen, onClose, zones, onZone
   const tabs = [
     { id: "nodes", label: "Nodes", icon: "📋" },
     { id: "zones", label: "Zona", icon: "🌐" },
-    { id: "master", label: "Master", icon: "🔧" },
-    { id: "data", label: "Data", icon: "📊" },
     { id: "import", label: "Import", icon: "📥" },
-    { id: "audit", label: "Audit", icon: "📜" },
   ];
 
   function handleRefresh() {
@@ -1068,27 +659,13 @@ export default function DataNodeManagementPanel({ isOpen, onClose, zones, onZone
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
           <TabPanel active={activeTab === "nodes"} id="nodes">
-            <NodesTab zoneId={activeZoneId} onEdit={onNodeEdit} onInputData={onNodeInputData} onRefresh={handleRefresh} onUnlock={handleRefresh} onNodeCreate={onNodeCreate} refreshKey={refreshKey} />
+            <NodesTab zoneId={activeZoneId} onEdit={onNodeEdit} onRefresh={handleRefresh} onUnlock={handleRefresh} onNodeCreate={onNodeCreate} refreshKey={refreshKey} zones={zones} />
           </TabPanel>
           <TabPanel active={activeTab === "zones"} id="zones">
             <ZoneTab zones={zones} onSaved={onZonesSaved} />
           </TabPanel>
-          <TabPanel active={activeTab === "master"} id="master">
-            <MasterTab
-              onSaved={() => {
-                onNodeTypesSaved?.();
-                onMeterTypesSaved?.();
-              }}
-            />
-          </TabPanel>
-          <TabPanel active={activeTab === "data"} id="data">
-            <DataTab zoneId={activeZoneId} onSaved={handleRefresh} />
-          </TabPanel>
           <TabPanel active={activeTab === "import"} id="import">
             <ImportTab onImported={handleRefresh} />
-          </TabPanel>
-          <TabPanel active={activeTab === "audit"} id="audit">
-            <AuditTab />
           </TabPanel>
         </div>
       </div>

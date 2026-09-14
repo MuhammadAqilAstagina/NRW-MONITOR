@@ -1,7 +1,6 @@
 const BaseRepository = require('./base.repository');
 const prisma = require('../lib/prisma');
-
-const numOrNull = (v) => v !== undefined ? Number(v) : null;
+const { safeFloat } = require('../utils/formatters');
 
 class TelemetryRepository extends BaseRepository {
   constructor() {
@@ -14,14 +13,14 @@ class TelemetryRepository extends BaseRepository {
       data: {
         node: { connect: { id: Number(nodeId) } },
         sensorDevice: { connect: { id: Number(sensorDeviceId) } },
-        flowRate: numOrNull(flowRate),
-        pressure: numOrNull(pressure),
-        temperature: numOrNull(temperature),
-        batteryLevel: numOrNull(batteryLevel),
-        signalStrength: numOrNull(signalStrength),
+        flowRate: safeFloat(flowRate),
+        pressure: safeFloat(pressure),
+        temperature: safeFloat(temperature),
+        batteryLevel: safeFloat(batteryLevel),
+        signalStrength: safeFloat(signalStrength),
         quality: quality || 'GOOD',
         pumpStatus: pumpStatus || 'OFF',
-        valvePosition: numOrNull(valvePosition),
+        valvePosition: safeFloat(valvePosition),
         source: source || 'HTTP',
         rawPayload: rawPayload || null,
         recordedAt: new Date(),
@@ -78,15 +77,15 @@ class TelemetryRepository extends BaseRepository {
     const { nodeId, period, periodStart, periodEnd, avgFlowRate, minFlowRate, maxFlowRate, avgPressure, minPressure, maxPressure, totalVolume, uptimePct, sampleCount } = data;
     
     const aggregateData = {
-      avgFlowRate: numOrNull(avgFlowRate),
-      minFlowRate: numOrNull(minFlowRate),
-      maxFlowRate: numOrNull(maxFlowRate),
-      avgPressure: numOrNull(avgPressure),
-      minPressure: numOrNull(minPressure),
-      maxPressure: numOrNull(maxPressure),
-      totalVolume: numOrNull(totalVolume),
-      uptimePct: numOrNull(uptimePct),
-      sampleCount: numOrNull(sampleCount) ?? 0,
+      avgFlowRate: safeFloat(avgFlowRate),
+      minFlowRate: safeFloat(minFlowRate),
+      maxFlowRate: safeFloat(maxFlowRate),
+      avgPressure: safeFloat(avgPressure),
+      minPressure: safeFloat(minPressure),
+      maxPressure: safeFloat(maxPressure),
+      totalVolume: safeFloat(totalVolume),
+      uptimePct: safeFloat(uptimePct),
+      sampleCount: safeFloat(sampleCount) ?? 0,
     };
 
     return prisma.telemetryAggregate.upsert({

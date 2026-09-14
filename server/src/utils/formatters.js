@@ -4,12 +4,6 @@ function safeFloat(v) {
   return Number.isNaN(n) ? null : n;
 }
 
-function safeInt(v) {
-  if (v === undefined || v === null || v === '') return null;
-  const n = Number.parseInt(v, 10);
-  return Number.isNaN(n) ? null : n;
-}
-
 function apiResponse(res, { success = true, data = null, message = null, error = null, status = 200, meta = null } = {}) {
   const payload = { success };
   if (data !== null) payload.data = data;
@@ -19,4 +13,4 @@ function apiResponse(res, { success = true, data = null, message = null, error =
   return res.status(status).json(payload);
 }
 
-module.exports = { safeFloat, safeInt, apiResponse };
+module.exports = { safeFloat, apiResponse };

@@ -11,7 +11,3 @@ export function useSocketEvent(event, handler) {
     return unsubscribe;
   }, [event, on]);
 }
-
-export function useSocket() {
-  return useSocketContext();
-}

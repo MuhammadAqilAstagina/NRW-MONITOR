@@ -7,6 +7,7 @@ import { useNrwHistory, useComputeNrw } from "../hooks/useNrwCalculation";
 import { TrendLineChart, MetricBarChart, NrwDonutChart } from "../components/charts";
 import DateRangePicker from "../components/ui/DateRangePicker";
 import { Button } from "../components/ui";
+import { useNavigate } from "react-router-dom";
 
 function getDateRange(days) {
   const end = new Date();
@@ -283,6 +284,8 @@ export default function AnalyticsPage() {
   const { zones } = useZones();
   const { nodes } = useNodes(activeZoneId);
 
+  const navigate = useNavigate();
+
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("theme", theme);
@@ -315,7 +318,15 @@ export default function AnalyticsPage() {
 
   return (
     <div className="min-h-screen bg-bg-body">
-      <div className="max-w-7xl mx-auto px-4 py-6">
+      <div className="max-w-7xl mx-auto px-4 py-4">
+      <button
+            onClick={() => navigate('/dashboard')}
+            className="px-3 py-1.5 text-xs font-semibold bg-bg-card border border-border rounded-lg hover:bg-bg-hover cursor-pointer"
+          >
+            ← Kembali ke Dashboard
+          </button>
+      </div>
+      <div className="max-w-7xl mx-auto px-4 py-2">
         <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="text-xl font-bold text-text-primary">📊 Analytics Dashboard</h1>

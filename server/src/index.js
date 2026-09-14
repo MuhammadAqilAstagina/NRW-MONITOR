@@ -22,7 +22,6 @@ const io = new Server(server, {
 setupSocket(io);
 app.set('io', io);
 
-// Initialize Redis connection
 (async () => {
   try {
     await getRedisClient();
@@ -37,23 +36,29 @@ if (process.env.WORKER_ENABLED === 'true') {
   runWorker();
 }
 
+if (process.env.MQTT_ENABLED === 'true') {
+  const { connectMqtt } = require('./lib/mqttClient');
+  connectMqtt(io);
+}
+
 server.listen(PORT, HOST, () => {
   console.log(`Server running on http://localhost:${PORT}`);
-
-  // Cleanup expired sessions on startup + every 24 hours
   userRepository.deleteExpiredSessions().catch(() => {});
   setInterval(() => userRepository.deleteExpiredSessions().catch(() => {}), 24 * 60 * 60 * 1000);
 });
 
-// Graceful shutdown
 process.on('SIGINT', async () => {
   console.log('Shutting down...');
+  const { disconnectMqtt } = require('./lib/mqttClient');
+  disconnectMqtt();
   await disconnectRedis();
   process.exit(0);
 });
 
 process.on('SIGTERM', async () => {
   console.log('Shutting down...');
+  const { disconnectMqtt } = require('./lib/mqttClient');
+  disconnectMqtt();
   await disconnectRedis();
   process.exit(0);
 });

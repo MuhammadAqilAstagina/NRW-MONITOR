@@ -2,13 +2,9 @@ const express = require('express');
 const router = express.Router();
 const { apiResponse } = require('../utils/formatters');
 const { zone: zoneService } = require('../services');
-const { authenticate, requireRole } = require('../middleware/auth');
+const { authenticate, requireRole, getActorId } = require('../middleware/auth');
 const { handleError } = require('../middleware/errorHandler');
 const { cacheGet, cacheSet, cacheDelPattern, CACHE_TTL, CACHE_KEYS } = require('../lib/redis');
-
-function getActorId(req) {
-  return req.user?.id || 'ANONYMOUS';
-}
 
 // GET /zones - List all zones (public)
 router.get('/', async (req, res) => {

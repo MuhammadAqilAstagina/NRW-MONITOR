@@ -19,16 +19,6 @@ class NrwCalculationRepository extends BaseRepository {
       update: rest,
     });
   }
-
-  async findHistory(zoneId) {
-    const where = {};
-    if (zoneId) where.zoneId = Number(zoneId);
-    return this.model.findMany({
-      where,
-      orderBy: { periodStart: 'desc' },
-      take: 50,
-    });
-  }
 }
 
 module.exports = new NrwCalculationRepository();

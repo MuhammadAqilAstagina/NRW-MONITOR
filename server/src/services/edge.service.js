@@ -1,7 +1,6 @@
-const { edge: edgeRepository, audit: auditRepository } = require('../repositories');
+const { edge: edgeRepository, audit: auditRepository, node: nodeRepository } = require('../repositories');
 const { NotFoundError, ValidationError, ConflictError } = require('../utils/errors');
-
-const numOrVal = (v) => v != null ? Number(v) : null;
+const { safeFloat } = require('../utils/formatters');
 
 async function getEdges(zoneId) {
   return zoneId
@@ -19,12 +18,12 @@ async function createEdge({ fromNodeId, toNodeId, label, capacity, direction, di
     fromNodeId: Number(fromNodeId),
     toNodeId: Number(toNodeId),
     label: label || null,
-    capacity: numOrVal(capacity),
+    capacity: safeFloat(capacity),
     direction: direction || 'one_way',
-    diameter: numOrVal(diameter),
+    diameter: safeFloat(diameter),
     material: material || null,
-    length: numOrVal(length),
-    roughness: numOrVal(roughness),
+    length: safeFloat(length),
+    roughness: safeFloat(roughness),
   }, { include: { fromNode: true, toNode: true } });
 
   await auditRepository.log({
@@ -38,15 +37,123 @@ async function createEdge({ fromNodeId, toNodeId, label, capacity, direction, di
   return edge;
 }
 
+async function bulkCreateEdges(edges, actorId) {
+  const created = [];
+  const skipped = [];
+  const errors = [];
+
+  for (let i = 0; i < edges.length; i++) {
+    const { fromNodeId, toNodeId, label, capacity, direction, diameter, material, length, roughness } = edges[i];
+    try {
+      if (!fromNodeId || !toNodeId) {
+        errors.push({ index: i, message: 'fromNodeId & toNodeId required' });
+        continue;
+      }
+
+      const fromNode = await nodeRepository.findByNodeId(String(fromNodeId));
+      const toNode = await nodeRepository.findByNodeId(String(toNodeId));
+      if (!fromNode) { skipped.push({ index: i, message: `Node "${fromNodeId}" not found` }); continue; }
+      if (!toNode) { skipped.push({ index: i, message: `Node "${toNodeId}" not found` }); continue; }
+
+      const existing = await edgeRepository.findByNodes(fromNode.id, toNode.id);
+      if (existing) { skipped.push({ index: i, message: `Edge ${fromNodeId}→${toNodeId} already exists` }); continue; }
+
+      const edge = await edgeRepository.create({
+        fromNodeId: fromNode.id,
+        toNodeId: toNode.id,
+        label: label || null,
+        capacity: safeFloat(capacity),
+        direction: direction || 'one_way',
+        diameter: safeFloat(diameter),
+        material: material || null,
+        length: safeFloat(length),
+        roughness: safeFloat(roughness),
+      }, { include: { fromNode: true, toNode: true } });
+
+      created.push(edge);
+    } catch (e) {
+      errors.push({ index: i, message: e.message });
+    }
+  }
+
+  if (created.length > 0) {
+    await auditRepository.log({
+      entityType: 'Edge',
+      entityId: 'BULK',
+      action: 'BULK_CREATE',
+      newData: { count: created.length },
+      actorId: String(actorId || 'SYSTEM'),
+    });
+  }
+
+  return { created: created.length, skipped: skipped.length, errors, edges: created };
+}
+
+const TOPOLOGY_RULES = {
+  'SRC': ['PS', 'RES'],
+  'PS':  ['RES', 'IRS'],
+  'RES': ['DMZ', 'DMA'],
+  'IRS': ['DMZ', 'DMA'],
+  'DMZ': ['DMA'],
+  'DMA': [],
+};
+
+async function suggestTopology(zoneId) {
+  const prisma = require('../lib/prisma');
+  const where = { deletedAt: null };
+  if (zoneId) where.zoneId = Number(zoneId);
+
+  const nodes = await prisma.node.findMany({
+    where,
+    select: { id: true, nodeId: true, type: { select: { code: true } } },
+  });
+
+  const nodeTypeMap = {};
+  for (const node of nodes) {
+    const code = node.type?.code;
+    if (code) {
+      if (!nodeTypeMap[code]) nodeTypeMap[code] = [];
+      nodeTypeMap[code].push(node);
+    }
+  }
+
+  const suggestions = [];
+  const existingEdges = await prisma.edge.findMany({ where: { deletedAt: null }, select: { fromNodeId: true, toNodeId: true } });
+  const existingSet = new Set(existingEdges.map(e => `${e.fromNodeId}-${e.toNodeId}`));
+
+  for (const [fromType, toTypes] of Object.entries(TOPOLOGY_RULES)) {
+    const fromNodes = nodeTypeMap[fromType] || [];
+    if (fromNodes.length === 0 || toTypes.length === 0) continue;
+
+    for (const from of fromNodes) {
+      for (const toType of toTypes) {
+        const toNodes = nodeTypeMap[toType] || [];
+        for (const to of toNodes) {
+          if (from.id === to.id) continue;
+          if (existingSet.has(`${from.id}-${to.id}`)) continue;
+          suggestions.push({
+            fromNodeId: from.nodeId,
+            toNodeId: to.nodeId,
+            label: `${fromType} → ${toType}`,
+            confidence: toTypes.indexOf(toType) === 0 ? 0.9 : 0.7,
+          });
+        }
+      }
+    }
+  }
+
+  return { suggestions, totalNodes: nodes.length, totalExistingEdges: existingEdges.length };
+}
+
 function buildEdgeUpdateData({ label, capacity, direction, diameter, material, length, roughness }) {
   const data = {};
   if (label !== undefined) data.label = label || null;
-  if (capacity !== undefined) data.capacity = numOrVal(capacity);
+  if (capacity !== undefined) data.capacity = safeFloat(capacity);
   if (direction !== undefined) data.direction = direction;
-  if (diameter !== undefined) data.diameter = numOrVal(diameter);
+  if (diameter !== undefined) data.diameter = safeFloat(diameter);
   if (material !== undefined) data.material = material;
-  if (length !== undefined) data.length = numOrVal(length);
-  if (roughness !== undefined) data.roughness = numOrVal(roughness);
+  if (length !== undefined) data.length = safeFloat(length);
+  if (roughness !== undefined) data.roughness = safeFloat(roughness);
   return data;
 }
 
@@ -87,4 +194,4 @@ async function deleteEdge(id, actorId) {
   return { message: 'Edge soft deleted' };
 }
 
-module.exports = { getEdges, createEdge, updateEdge, deleteEdge };
+module.exports = { getEdges, createEdge, bulkCreateEdges, suggestTopology, updateEdge, deleteEdge };

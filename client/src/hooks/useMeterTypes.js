@@ -6,23 +6,38 @@ export function useMeterTypes() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const loadMeterTypes = useCallback(async () => {
+  const fetchMeterTypes = useCallback(async () => {
+    setLoading(true);
     try {
-      setLoading(true);
       const res = await api.get('/meter-types');
-      setMeterTypes(res.data);
+      setMeterTypes(Array.isArray(res.data) ? res.data : []);
       setError(null);
-    } catch (err) {
-      setError(err.message);
-      console.error('Failed to load meter types:', err);
+    } catch (e) {
+      setError(e.message);
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    loadMeterTypes();
-  }, [loadMeterTypes]);
+  useEffect(() => { fetchMeterTypes(); }, [fetchMeterTypes]);
 
-  return { meterTypes, loading, error, refetch: loadMeterTypes };
+  const createMeterType = useCallback(async (data) => {
+    const res = await api.post('/meter-types', data);
+    await fetchMeterTypes();
+    return res.data;
+  }, [fetchMeterTypes]);
+
+  const updateMeterType = useCallback(async (id, data) => {
+    const res = await api.put(`/meter-types/${id}`, data);
+    await fetchMeterTypes();
+    return res.data;
+  }, [fetchMeterTypes]);
+
+  const deleteMeterType = useCallback(async (id) => {
+    const res = await api.delete(`/meter-types/${id}`);
+    await fetchMeterTypes();
+    return res.data;
+  }, [fetchMeterTypes]);
+
+  return { meterTypes, loading, error, createMeterType, updateMeterType, deleteMeterType, refetch: fetchMeterTypes };
 }

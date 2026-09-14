@@ -1,53 +1,7 @@
 const prisma = require('../lib/prisma');
 
-const { telemetry: telemetryService } = require('../services');
-const { evaluateThresholds } = require('../services/threshold.service');
-
 const HOURLY_RETENTION_DAYS = 90;
 const DAILY_RETENTION_DAYS = 365 * 5;
-
-const DEVICE_PROFILES = {
-  HULU: { baseFlow: { min: 50, max: 100 }, variance: 0.05, pressureBase: 4.5, offlineProb: 0.001 },
-  PIPA: { baseFlow: { min: 30, max: 80 }, variance: 0.15, pressureBase: 3.5, offlineProb: 0.005 },
-  HILIR: { baseFlow: { min: 10, max: 60 }, variance: 0.25, pressureBase: 2.5, offlineProb: 0.01 },
-};
-
-function getProfileForNode(node) {
-  const code = (node.nodeId || '').toUpperCase();
-  if (code.includes('SRC') || code.includes('INTAKE') || code.includes('MATA') || code.includes('AIR')) return 'HULU';
-  if (code.includes('TANK') || code.includes('TANGKI') || code.includes('DMA') || code.includes('RES')) return 'HILIR';
-  return 'PIPA';
-}
-
-function generateTelemetry(node, profile) {
-  const now = new Date();
-  const hour = now.getHours() + now.getMinutes() / 60;
-  const dailyFactor = 0.7 + 0.3 * Math.sin((hour - 6) * Math.PI / 12);
-
-  const baseFlow = profile.baseFlow.min + Math.random() * (profile.baseFlow.max - profile.baseFlow.min);
-  const flowRate = baseFlow * dailyFactor * (1 + (Math.random() - 0.5) * 2 * profile.variance);
-
-  const pressure = profile.pressureBase - (flowRate / profile.baseFlow.max) * 1.5 + (Math.random() - 0.5) * 0.3;
-
-  const rand = Math.random();
-  let pumpStatus = 'ON';
-  if (rand < profile.offlineProb) pumpStatus = 'OFFLINE';
-  else if (rand < profile.offlineProb * 2) pumpStatus = 'ERROR';
-
-  return {
-    nodeIdCode: node.nodeId,
-    flowRate: Math.max(0, Number(flowRate.toFixed(2))),
-    pressure: Math.max(0.5, Number(pressure.toFixed(2))),
-    pumpStatus,
-    temperature: 20 + Math.random() * 15,
-    batteryLevel: 95 - Math.random() * 20,
-    signalStrength: -45 - Math.floor(Math.random() * 20),
-    quality: 'GOOD',
-    valvePosition: flowRate > 0 ? 100 : 0,
-    source: 'WORKER',
-    rawPayload: { timestamp: now.toISOString(), profile: profile.name || 'UNKNOWN' },
-  };
-}
 
 async function aggregateHourly() {
   const now = new Date();
@@ -251,84 +205,12 @@ async function cleanupSessions() {
   }
 }
 
-async function ingestSimulationTick() {
-  try {
-    const nodes = await prisma.node.findMany({
-      where: { sensorDevices: { some: { isActive: true } }, is_locked: false },
-      select: { id: true, nodeId: true, zoneId: true },
-    });
-
-    if (nodes.length === 0) return { count: 0 };
-
-    const logs = [];
-    const nodeUpdates = [];
-
-    for (const node of nodes) {
-      const profileKey = getProfileForNode(node);
-      const profile = DEVICE_PROFILES[profileKey];
-      if (!profile) continue;
-
-      const telemetry = generateTelemetry(node, profile);
-      const sensorDevice = await prisma.sensorDevice.findFirst({
-        where: { nodeId: node.id, isActive: true },
-        select: { id: true },
-      });
-
-      logs.push({
-        nodeId: node.id,
-        sensorDeviceId: sensorDevice?.id || null,
-        flowRate: telemetry.flowRate,
-        pressure: telemetry.pressure,
-        temperature: telemetry.temperature,
-        batteryLevel: telemetry.batteryLevel,
-        signalStrength: telemetry.signalStrength,
-        quality: telemetry.quality,
-        valvePosition: telemetry.valvePosition,
-        source: telemetry.source,
-        rawPayload: telemetry.rawPayload,
-        recordedAt: new Date(),
-      });
-
-      if (telemetry.pumpStatus !== 'ON') {
-        nodeUpdates.push(
-          prisma.node.update({
-            where: { id: node.id },
-            data: { pumpStatus: telemetry.pumpStatus },
-          })
-        );
-      }
-    }
-
-    if (logs.length > 0) {
-      await prisma.telemetryLog.createMany({ data: logs, skipDuplicates: true });
-    }
-    if (nodeUpdates.length > 0) {
-      await Promise.all(nodeUpdates);
-    }
-
-    const alertsByNode = {};
-    for (const log of logs) {
-      const alerts = await evaluateThresholds(log.nodeId, { flowRate: log.flowRate, pressure: log.pressure });
-      if (alerts.length > 0) {
-        alertsByNode[log.nodeId] = alerts;
-      }
-    }
-
-    return { count: logs.length, alertsByNode };
-  } catch (err) {
-    console.error('❌ Simulation tick error:', err);
-    return { count: 0, error: err.message };
-  }
-}
-
 async function runWorker() {
-  const simulationEnabled = process.env.SIMULATION_ENABLED === 'true';
-  
   console.log('🔄 Cron worker started (1-min interval)');
   console.log(`  📅 Hourly aggregation: every hour at :00`);
   console.log(`  📅 Daily aggregation: every day at 01:00`);
   console.log(`  🗑️  Retention cleanup: raw=${HOURLY_RETENTION_DAYS}d, daily=${DAILY_RETENTION_DAYS}d`);
-  console.log(`  🎮 Simulation tick: ${simulationEnabled ? 'ENABLED (every 1 minute)' : 'DISABLED (use external simulator)'}`);
+  console.log(`  📡 Telemetry: via MQTT (external)`);
   console.log('');
 
   let running = false;
@@ -336,10 +218,6 @@ async function runWorker() {
     if (running) return;
     running = true;
     try {
-      // Only run simulation if SIMULATION_ENABLED=true
-      if (simulationEnabled) {
-        await ingestSimulationTick();
-      }
       await aggregateHourly();
       await aggregateDaily();
       await cleanupRetention();
@@ -354,10 +232,6 @@ async function runWorker() {
   setInterval(tick, 60 * 1000);
 
   try {
-    // Only run simulation on startup if SIMULATION_ENABLED=true
-    if (simulationEnabled) {
-      await ingestSimulationTick();
-    }
     await aggregateHourly();
     await cleanupRetention();
     await cleanupSessions();
@@ -366,13 +240,12 @@ async function runWorker() {
   }
 }
 
-module.exports = { aggregateHourly, aggregateDaily, cleanupRetention, ingestSimulationTick, runWorker };
+module.exports = { aggregateHourly, aggregateDaily, cleanupRetention, runWorker };
 
 if (require.main === module) {
   const cmd = process.argv[2];
   if (cmd === 'aggregate-hourly') aggregateHourly().then(() => prisma.$disconnect());
   else if (cmd === 'aggregate-daily') aggregateDaily().then(() => prisma.$disconnect());
   else if (cmd === 'cleanup') cleanupRetention().then(() => prisma.$disconnect());
-  else if (cmd === 'simulate') ingestSimulationTick().then(() => prisma.$disconnect());
   else runWorker();
 }

@@ -40,12 +40,6 @@ class ConflictError extends AppError {
   }
 }
 
-class TooManyRequestsError extends AppError {
-  constructor(message = 'Too many requests') {
-    super(message, 429, 'TOO_MANY_REQUESTS');
-  }
-}
-
 module.exports = {
   AppError,
   NotFoundError,
@@ -53,5 +47,4 @@ module.exports = {
   UnauthorizedError,
   ForbiddenError,
   ConflictError,
-  TooManyRequestsError,
 };

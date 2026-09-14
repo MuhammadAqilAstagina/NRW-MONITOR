@@ -84,4 +84,8 @@ function requireRole(...allowedRoles) {
   };
 }
 
-module.exports = { authenticate, optionalAuth, requireRole, requireSimulatorAuth };
+function getActorId(req) {
+  return req.user?.id || 'ANONYMOUS';
+}
+
+module.exports = { authenticate, optionalAuth, requireRole, requireSimulatorAuth, getActorId };

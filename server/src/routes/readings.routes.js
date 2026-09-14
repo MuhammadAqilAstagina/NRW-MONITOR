@@ -2,13 +2,9 @@ const express = require('express');
 const router = express.Router();
 const { apiResponse } = require('../utils/formatters');
 const { reading: readingService } = require('../services');
-const { requireRole } = require('../middleware/auth');
+const { requireRole, getActorId } = require('../middleware/auth');
 const { handleError } = require('../middleware/errorHandler');
 const { node: nodeRepository } = require('../repositories');
-
-function getActorId(req) {
-  return req.user?.id || 'ANONYMOUS';
-}
 
 router.get('/:nodeId', async (req, res) => {
   try {

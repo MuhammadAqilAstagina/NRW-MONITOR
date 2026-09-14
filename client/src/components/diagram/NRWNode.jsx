@@ -3,7 +3,7 @@ import { Handle, Position, NodeToolbar, useInternalNode, useViewport, useStoreAp
 import api from '../../api/axios';
 import { ToastContext } from '../../context/ToastContext';
 
-function DetailPanel({ name, color, sr, debit, scadaCode, raw, upstream, downstream, editable, onEdit, onInputData, onRefresh, onUnlock, mode }) {
+function DetailPanel({ name, color, sr, debit, scadaCode, raw, upstream, downstream, editable, onEdit, onRefresh, onUnlock, mode }) {
   const [editingScada, setEditingScada] = useState(false);
   const [scadaDraft, setScadaDraft] = useState(scadaCode || '');
   const [savingScada, setSavingScada] = useState(false);
@@ -195,8 +195,6 @@ function DetailPanel({ name, color, sr, debit, scadaCode, raw, upstream, downstr
               )}
               <button onClick={(e) => { e.stopPropagation(); onEdit?.(); }}
                 style={{ flex: 1, padding: '5px 0', fontSize: 10, fontWeight: 600, background: 'var(--bg-selected, #FFF3E0)', color: 'var(--color-warning, #E65100)', border: '1px solid var(--border)', borderRadius: 5, cursor: 'pointer' }}>{'\u270F\uFE0F'} Edit</button>
-              <button onClick={(e) => { e.stopPropagation(); onInputData?.(); }}
-                style={{ flex: 1, padding: '5px 0', fontSize: 10, fontWeight: 600, background: 'var(--bg-success, #E8F5E9)', color: 'var(--color-success, #2E7D32)', border: '1px solid var(--border)', borderRadius: 5, cursor: 'pointer' }}>{'\uD83D\uDCCA'} Input</button>
             </>
           )}
         </div>
@@ -256,7 +254,7 @@ function NRWNode({ id, data, selected }) {
   const {
     name, color, sr, flowMeter,
     scadaCode, raw, upstream, downstream,
-    onClick, onEdit, onInputData, onRefresh, onUnlock,
+    onClick, onEdit, onRefresh, onUnlock,
     telemetry: telemetryProp, showDetail,
   } = data;
 
@@ -367,7 +365,7 @@ function NRWNode({ id, data, selected }) {
             name={name} color={color} sr={sr} debit={debit}
             scadaCode={scadaCode} raw={raw}
             upstream={upstream} downstream={downstream}
-            editable={selected} onEdit={onEdit} onInputData={onInputData} onRefresh={onRefresh} onUnlock={onUnlock}
+            editable={selected} onEdit={onEdit} onRefresh={onRefresh} onUnlock={onUnlock}
             mode={showDetail}
           />
         </NodeToolbar>

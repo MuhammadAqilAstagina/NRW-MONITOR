@@ -1,5 +1,6 @@
 async function calculateTotals(prisma, zoneId) {
-  const where = zoneId ? { zoneId: Number.parseInt(zoneId, 10) } : {};
+  const where = { deletedAt: null };
+  if (zoneId) where.zoneId = Number.parseInt(zoneId, 10);
 
   const nodes = await prisma.node.findMany({
     where,
@@ -16,6 +17,7 @@ async function calculateTotals(prisma, zoneId) {
     const nodeIds = nodes.map((n) => n.id);
     edgeCount = await prisma.edge.count({
       where: {
+        deletedAt: null,
         AND: [
           { fromNodeId: { in: nodeIds } },
           { toNodeId: { in: nodeIds } },
@@ -71,7 +73,8 @@ async function calculateTotals(prisma, zoneId) {
 }
 
 async function calculateTelemetryTotals(prisma, zoneId) {
-  const where = zoneId ? { zoneId: Number.parseInt(zoneId, 10) } : {};
+  const where = { deletedAt: null };
+  if (zoneId) where.zoneId = Number.parseInt(zoneId, 10);
 
   const nodes = await prisma.node.findMany({
     where,
@@ -88,6 +91,7 @@ async function calculateTelemetryTotals(prisma, zoneId) {
     const nodeIds = nodes.map((n) => n.id);
     edgeCount = await prisma.edge.count({
       where: {
+        deletedAt: null,
         AND: [
           { fromNodeId: { in: nodeIds } },
           { toNodeId: { in: nodeIds } },
@@ -145,7 +149,7 @@ async function calculateTelemetryTotals(prisma, zoneId) {
 
     if (category === 'Produksi') {
       totals.produksi += volume;
-    } else if (category === 'Distribusi') {
+    } else if (category === 'Distribusi' || category === 'Interkoneksi') {
       totals.distribusi += volume;
     } else if (category === 'DMA') {
       totals.pemakaian += volume;
@@ -160,7 +164,7 @@ async function calculateTelemetryTotals(prisma, zoneId) {
     totals.perType[typeName].count++;
     if (category === 'Produksi') {
       totals.perType[typeName].produksi += volume;
-    } else if (category === 'Distribusi') {
+    } else if (category === 'Distribusi' || category === 'Interkoneksi') {
       totals.perType[typeName].distribusi += volume;
     } else if (category === 'DMA') {
       totals.perType[typeName].pemakaian += volume;

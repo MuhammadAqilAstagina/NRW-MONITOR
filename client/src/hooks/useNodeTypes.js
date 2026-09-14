@@ -6,23 +6,38 @@ export function useNodeTypes() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const loadNodeTypes = useCallback(async () => {
+  const fetchNodeTypes = useCallback(async () => {
+    setLoading(true);
     try {
-      setLoading(true);
       const res = await api.get('/node-types');
-      setNodeTypes(res.data);
+      setNodeTypes(Array.isArray(res.data) ? res.data : []);
       setError(null);
-    } catch (err) {
-      setError(err.message);
-      console.error('Failed to load node types:', err);
+    } catch (e) {
+      setError(e.message);
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    loadNodeTypes();
-  }, [loadNodeTypes]);
+  useEffect(() => { fetchNodeTypes(); }, [fetchNodeTypes]);
 
-  return { nodeTypes, loading, error, refetch: loadNodeTypes };
+  const createNodeType = useCallback(async (data) => {
+    const res = await api.post('/node-types', data);
+    await fetchNodeTypes();
+    return res.data;
+  }, [fetchNodeTypes]);
+
+  const updateNodeType = useCallback(async (id, data) => {
+    const res = await api.put(`/node-types/${id}`, data);
+    await fetchNodeTypes();
+    return res.data;
+  }, [fetchNodeTypes]);
+
+  const deleteNodeType = useCallback(async (id) => {
+    const res = await api.delete(`/node-types/${id}`);
+    await fetchNodeTypes();
+    return res.data;
+  }, [fetchNodeTypes]);
+
+  return { nodeTypes, loading, error, createNodeType, updateNodeType, deleteNodeType, refetch: fetchNodeTypes };
 }

@@ -161,8 +161,6 @@ function sanitizeUser(user) {
 }
 
 module.exports = {
-  hashPassword,
-  verifyPassword,
   hasRole,
   login,
   validateSession,
@@ -170,5 +168,4 @@ module.exports = {
   adminResetPassword,
   logout,
   getMe,
-  sanitizeUser,
 };

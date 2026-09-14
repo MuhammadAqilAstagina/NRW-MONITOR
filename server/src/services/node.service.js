@@ -2,18 +2,7 @@ const { node: nodeRepository, zone: zoneRepository, edge: edgeRepository, readin
 const { audit: auditRepository } = require('../repositories');
 const prisma = require('../lib/prisma');
 const { AppError, NotFoundError, ValidationError, ConflictError } = require('../utils/errors');
-
-function parseFloatOrNull(val) {
-  if (val === undefined || val === '' || val === null) return null;
-  const parsed = Number.parseFloat(val);
-  return Number.isNaN(parsed) ? null : parsed;
-}
-
-function parseIntOrNull(val) {
-  if (val === undefined || val === '' || val === null) return null;
-  const parsed = Number.parseInt(val, 10);
-  return Number.isNaN(parsed) ? null : parsed;
-}
+const { safeFloat } = require('../utils/formatters');
 
 async function getNodes(zoneId = null, options = {}) {
   const where = zoneId ? { zoneId: Number(zoneId) } : {};
@@ -53,15 +42,15 @@ async function createNode(data, actorId) {
         name,
         typeId: Number(typeId),
         meterTypeId: meterTypeId ? Number(meterTypeId) : null,
-        meterTypeValue: parseFloatOrNull(meterTypeValue),
+        meterTypeValue: safeFloat(meterTypeValue),
         zoneId: zoneId ? Number(zoneId) : null,
         location: location || null,
         description: description || null,
-        sr: parseFloatOrNull(sr),
-        flowMeter: parseFloatOrNull(flowMeter),
+        sr: safeFloat(sr),
+        flowMeter: safeFloat(flowMeter),
         scadaCode: scadaCode || null,
-        posX: parseFloatOrNull(posX) || 0,
-        posY: parseFloatOrNull(posY) || 0,
+        posX: safeFloat(posX) || 0,
+        posY: safeFloat(posY) || 0,
         dataMode: dataMode || 'AUTO',
       },
       include: { type: true, meterType: true, zone: true },
@@ -100,12 +89,12 @@ function buildNodeUpdateData(data) {
   if (name !== undefined) updateData.name = name;
   if (typeId !== undefined) updateData.typeId = Number(typeId);
   if (meterTypeId !== undefined) updateData.meterTypeId = meterTypeId ? Number(meterTypeId) : null;
-  if (meterTypeValue !== undefined) updateData.meterTypeValue = parseFloatOrNull(meterTypeValue);
+  if (meterTypeValue !== undefined) updateData.meterTypeValue = safeFloat(meterTypeValue);
   if (zoneId !== undefined) updateData.zoneId = zoneId ? Number(zoneId) : null;
   if (location !== undefined) updateData.location = location;
   if (description !== undefined) updateData.description = description;
-  if (sr !== undefined) updateData.sr = parseFloatOrNull(sr);
-  if (flowMeter !== undefined) updateData.flowMeter = parseFloatOrNull(flowMeter);
+  if (sr !== undefined) updateData.sr = safeFloat(sr);
+  if (flowMeter !== undefined) updateData.flowMeter = safeFloat(flowMeter);
   if (scadaCode !== undefined) updateData.scadaCode = scadaCode || null;
   if (dataMode !== undefined) updateData.dataMode = dataMode;
   return updateData;

@@ -11,23 +11,18 @@ import EdgeEditModal from "./EdgeEditModal";
 const nodeTypes = { nrwNode: NRWNode, annotationNode: AnnotationNode };
 const defaultEdgeOptions = { type: "smoothstep", style: { stroke: "#888", strokeWidth: 2 } };
 
-function FlowDiagramInner({ activeZoneId, onNodeEdit, onNodeInputData, refreshKey, onDeleteSelected, selectedCount, telemetryMap, onDirtyChange, onNodesLoaded, onNodeRefresh, onNodeUnlock }, ref) {
+function FlowDiagramInner({ activeZoneId, onNodeEdit, refreshKey, onDeleteSelected, selectedCount, telemetryMap, onDirtyChange, onNodesLoaded, onNodeRefresh, onNodeUnlock }, ref) {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [editingEdge, setEditingEdge] = useState(null);
   const rawEdgesRef = useRef([]);
   const rawNodesRef = useRef([]);
-  const { fitView, getNodes, zoomIn, zoomOut, zoomTo } = useReactFlow();
+  const { fitView, getNodes, getEdges, zoomIn, zoomOut, zoomTo } = useReactFlow();
   const containerRef = useRef(null);
   const abortControllerRef = useRef(null);
   const telemetryMapRef = useRef(telemetryMap);
+  const loadDataPromiseRef = useRef(null);
   const { showToast } = useToast();
-
-  useImperativeHandle(ref, () => ({
-    fitView: (opts) => fitView(opts),
-    zoomTo: (zoom) => zoomTo(zoom),
-    getNodes: () => getNodes(),
-  }), [fitView, zoomTo, getNodes]);
 
   useEffect(() => {
     loadData();
@@ -141,11 +136,9 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, onNodeInputData, refreshKe
   }
 
   const onNodeEditRef = useRef(onNodeEdit);
-  const onNodeInputDataRef = useRef(onNodeInputData);
   const onNodeRefreshRef = useRef(onNodeRefresh);
   const onNodeUnlockRef = useRef(onNodeUnlock);
   useEffect(() => { onNodeEditRef.current = onNodeEdit; }, [onNodeEdit]);
-  useEffect(() => { onNodeInputDataRef.current = onNodeInputData; }, [onNodeInputData]);
   useEffect(() => { onNodeRefreshRef.current = onNodeRefresh; }, [onNodeRefresh]);
   useEffect(() => { onNodeUnlockRef.current = onNodeUnlock; }, [onNodeUnlock]);
 
@@ -165,7 +158,6 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, onNodeInputData, refreshKe
         telemetry: nodeTelemetry,
         onClick: () => {},
         onEdit: () => onNodeEditRef.current?.(node),
-        onInputData: () => onNodeInputDataRef.current?.(node),
         onRefresh: () => onNodeRefreshRef.current?.(node),
         onUnlock: () => onNodeUnlockRef.current?.(node),
         onUpdateScadaCode: handleUpdateScadaCode,
@@ -189,36 +181,42 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, onNodeInputData, refreshKe
     }
     const controller = new AbortController();
     abortControllerRef.current = controller;
-    try {
-      const signal = controller.signal;
-      const [nodesRes, edgesRes, annotRes] = await Promise.all([
-        api.get(activeZoneId ? `/nodes?zoneId=${activeZoneId}` : "/nodes", { signal }),
-        api.get(activeZoneId ? `/edges?zoneId=${activeZoneId}` : "/edges", { signal }),
-        api.get(activeZoneId ? `/annotations?zoneId=${activeZoneId}` : "/annotations", { signal }),
-      ]);
-      if (signal.aborted) return;
-      const nodesData = nodesRes.data;
-      const edgesData = edgesRes.data;
-      const annotData = annotRes.data;
-      const visibleNodeIds = new Set(nodesData.map((n) => String(n.id)));
-      const nodeMap = new Map(nodesData.map((n) => [String(n.id), n]));
-      const { upstreamMap, downstreamMap } = buildAdjacencyMaps(nodeMap, edgesData);
-      const formattedNodes = nodesData.map((node) => formatNodeData(node, telemetryMapRef.current?.[String(node.nodeId)] || null, upstreamMap, downstreamMap));
-      const formattedAnnotations = formatAnnotations(annotData);
-      const formattedEdges = edgesData
-        .filter((e) => visibleNodeIds.has(String(e.fromNodeId)) && visibleNodeIds.has(String(e.toNodeId)))
-        .map((edge) => formatEdgeData(edge, nodeMap, telemetryMapRef.current));
-      setNodes([...formattedNodes, ...formattedAnnotations]);
-      setEdges(formattedEdges);
-      rawEdgesRef.current = edgesData;
-      rawNodesRef.current = nodesData;
-      onNodesLoaded?.(nodesData);
-      requestAnimationFrame(() => fitView({ padding: 0.2, duration: 200 }));
-    } catch (error) {
-      if (error?.name !== 'CanceledError' && error?.code !== 'ERR_CANCELED') {
-        console.error("Failed to load diagram data:", error);
+
+    const promise = (async () => {
+      try {
+        const signal = controller.signal;
+        const [nodesRes, edgesRes, annotRes] = await Promise.all([
+          api.get(activeZoneId ? `/nodes?zoneId=${activeZoneId}` : "/nodes", { signal }),
+          api.get(activeZoneId ? `/edges?zoneId=${activeZoneId}` : "/edges", { signal }),
+          api.get(activeZoneId ? `/annotations?zoneId=${activeZoneId}` : "/annotations", { signal }),
+        ]);
+        if (signal.aborted) return;
+        const nodesData = nodesRes.data;
+        const edgesData = edgesRes.data;
+        const annotData = annotRes.data;
+        const visibleNodeIds = new Set(nodesData.map((n) => String(n.id)));
+        const nodeMap = new Map(nodesData.map((n) => [String(n.id), n]));
+        const { upstreamMap, downstreamMap } = buildAdjacencyMaps(nodeMap, edgesData);
+        const formattedNodes = nodesData.map((node) => formatNodeData(node, telemetryMapRef.current?.[String(node.nodeId)] || null, upstreamMap, downstreamMap));
+        const formattedAnnotations = formatAnnotations(annotData);
+        const formattedEdges = edgesData
+          .filter((e) => visibleNodeIds.has(String(e.fromNodeId)) && visibleNodeIds.has(String(e.toNodeId)))
+          .map((edge) => formatEdgeData(edge, nodeMap, telemetryMapRef.current));
+        setNodes([...formattedNodes, ...formattedAnnotations]);
+        setEdges(formattedEdges);
+        rawEdgesRef.current = edgesData;
+        rawNodesRef.current = nodesData;
+        onNodesLoaded?.(nodesData);
+        await new Promise((r) => requestAnimationFrame(() => { fitView({ padding: 0.2, duration: 200 }); r(); }));
+      } catch (error) {
+        if (error?.name !== 'CanceledError' && error?.code !== 'ERR_CANCELED') {
+          console.error("Failed to load diagram data:", error);
+        }
       }
-    }
+    })();
+
+    loadDataPromiseRef.current = promise;
+    return promise;
   }
 
   const onConnect = useCallback(
@@ -333,28 +331,43 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, onNodeInputData, refreshKe
 
   const runAutoLayout = useCallback(
     async (direction) => {
-      const currentNodes = getNodes();
-      const nonAnnotationNodes = currentNodes.filter((n) => n.type === "nrwNode");
+      try {
+        const currentNodes = getNodes();
+        const currentEdges = getEdges();
+        const nonAnnotationNodes = currentNodes.filter((n) => n.type === "nrwNode");
 
-      const { nodes: layoutedNodes } = getLayoutedElements(nonAnnotationNodes, edges, direction);
+        const { nodes: layoutedNodes } = getLayoutedElements(nonAnnotationNodes, currentEdges, direction);
 
-      const updatedNodes = currentNodes.map((n) => {
-        const layouted = layoutedNodes.find((ln) => ln.id === n.id);
-        return layouted ? { ...n, position: layouted.position } : n;
-      });
+        const layoutedMap = new Map(layoutedNodes.map((ln) => [ln.id, ln]));
+        const updatedNodes = currentNodes.map((n) => {
+          const layouted = layoutedMap.get(n.id);
+          return layouted ? { ...n, position: layouted.position } : n;
+        });
 
-      setNodes(updatedNodes);
+        setNodes(updatedNodes);
 
-      // Persist positions to database (batch)
-      const batchPositions = layoutedNodes
-        .filter((n) => n.data?.raw?.id)
-        .map((n) => ({ id: n.data.raw.id, posX: n.position.x, posY: n.position.y }));
-      if (batchPositions.length > 0) {
-        api.put('/nodes/positions/batch', { positions: batchPositions }).catch(console.error);
+        requestAnimationFrame(() => fitView({ padding: 0.2, duration: 200 }));
+
+        const batchPositions = layoutedNodes
+          .filter((n) => n.data?.raw?.id)
+          .map((n) => ({ id: n.data.raw.id, posX: n.position.x, posY: n.position.y }));
+        if (batchPositions.length > 0) {
+          api.put('/nodes/positions/batch', { positions: batchPositions }).catch(console.error);
+        }
+      } catch (err) {
+        console.error("Auto-layout failed:", err);
       }
     },
-    [getNodes, edges, setNodes, getLayoutedElements]
+    [getNodes, getEdges, setNodes, getLayoutedElements, fitView]
   );
+
+  useImperativeHandle(ref, () => ({
+    fitView: (opts) => fitView(opts),
+    zoomTo: (zoom) => zoomTo(zoom),
+    getNodes: () => getNodes(),
+    runAutoLayout: (dir) => runAutoLayout(dir),
+    waitForLoad: () => loadDataPromiseRef.current ?? Promise.resolve(),
+  }), [fitView, zoomTo, getNodes, runAutoLayout]);
 
   useEffect(() => {
     const handler = (e) => {

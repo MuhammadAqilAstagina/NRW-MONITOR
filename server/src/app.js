@@ -21,13 +21,14 @@ const edgesRouter = require('./routes/edges.routes');
 const totalsRouter = require('./routes/totals.routes');
 const zonesRouter = require('./routes/zones.routes');
 const annotationsRouter = require('./routes/annotations.routes');
-const positionsRouter = require('./routes/positions.routes');
 const telemetryRouter = require('./routes/telemetry.routes');
 const auditRouter = require('./routes/audit.routes');
 const importRouter = require('./routes/import.routes');
 const nrwCalculationRouter = require('./routes/nrwCalculation.routes');
 const exportRouter = require('./routes/export.routes');
 const sensorDevicesRouter = require('./routes/sensorDevices.routes');
+const nodesBulkRouter = require('./routes/nodesBulk.routes');
+const validationRouter = require('./routes/validation.routes');
 
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
 
@@ -83,13 +84,14 @@ app.use('/api/edges', optionalAuth, edgesRouter);
 app.use('/api/totals', optionalAuth, totalsRouter);
 app.use('/api/zones', optionalAuth, zonesRouter);
 app.use('/api/annotations', optionalAuth, annotationsRouter);
-app.use('/api/positions', optionalAuth, positionsRouter);
 app.use('/api/telemetry', telemetryLimiter, optionalAuth, telemetryRouter);
 app.use('/api/audit', auditRouter);
 app.use('/api/import', importRouter);
 app.use('/api/nrw-calculations', optionalAuth, nrwCalculationRouter);
 app.use('/api/export', exportRouter);
 app.use('/api/sensor-devices', sensorDevicesRouter);
+app.use('/api/nodes', nodesBulkRouter);
+app.use('/api', validationRouter);
 
 // Protected write endpoints will have requireRole applied in their route files
 
