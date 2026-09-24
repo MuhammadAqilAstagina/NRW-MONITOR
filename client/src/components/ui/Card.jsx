@@ -1,4 +1,4 @@
-export function Card({ children, className = '', ...props }) {
+export function Card({ children, className = "", ...props }) {
   return (
     <div className={`card ${className}`} {...props}>
       {children}
@@ -6,7 +6,7 @@ export function Card({ children, className = '', ...props }) {
   );
 }
 
-export function CardHeader({ children, className = '', ...props }) {
+export function CardHeader({ children, className = "", ...props }) {
   return (
     <div className={`card-header ${className}`} {...props}>
       {children}
@@ -14,7 +14,7 @@ export function CardHeader({ children, className = '', ...props }) {
   );
 }
 
-export function CardBody({ children, className = '', ...props }) {
+export function CardBody({ children, className = "", ...props }) {
   return (
     <div className={`card-body ${className}`} {...props}>
       {children}

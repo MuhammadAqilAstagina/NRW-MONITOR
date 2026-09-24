@@ -53,9 +53,6 @@ export const createTestZone = async (app, cookies, overrides = {}) => {
 };
 
 export const cleanupTestData = async (prisma) => {
-  await prisma.telemetryLog.deleteMany({ where: { node: { nodeId: { startsWith: 'TEST-' } } } });
-  await prisma.telemetryAggregate.deleteMany({ where: { node: { nodeId: { startsWith: 'TEST-' } } } });
-  await prisma.manualReading.deleteMany({ where: { node: { nodeId: { startsWith: 'TEST-' } } } });
   await prisma.reading.deleteMany({ where: { node: { nodeId: { startsWith: 'TEST-' } } } });
   await prisma.edge.deleteMany({ where: { OR: [{ fromNode: { nodeId: { startsWith: 'TEST-' } } }, { toNode: { nodeId: { startsWith: 'TEST-' } } }] } });
   await prisma.node.deleteMany({ where: { nodeId: { startsWith: 'TEST-' } } });

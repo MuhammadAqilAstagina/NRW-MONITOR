@@ -1,54 +1,56 @@
-import { useState } from 'react';
-import api from '../../api/axios';
-import { Modal, Input, Button } from '../ui';
-import { useToast } from '../../context/ToastContext';
+import { useState } from "react";
+import api from "../../api/axios";
+import { Modal, Input, Button } from "../ui";
+import { useToast } from "../../context/ToastContext";
 
 const DIRECTION_OPTIONS = [
-  { value: 'one_way', label: 'Satu Arah (A → B)', icon: '→' },
-  { value: 'two_way', label: 'Dua Arah (A ↔ B)', icon: '↔' },
+  { value: "one_way", label: "Satu Arah (A → B)", icon: "→" },
+  { value: "two_way", label: "Dua Arah (A ↔ B)", icon: "↔" },
 ];
 
 export default function EdgeEditModal({ edge, onClose, onSaved, onDelete }) {
-  const [label, setLabel] = useState(edge?.label || '');
-  const [capacity, setCapacity] = useState(edge?.capacity ?? '');
-  const [direction, setDirection] = useState(edge?.direction || 'one_way');
+  const [label, setLabel] = useState(edge?.label || "");
+  const [capacity, setCapacity] = useState(edge?.capacity ?? "");
+  const [direction, setDirection] = useState(edge?.direction || "one_way");
   const [saving, setSaving] = useState(false);
   const { showToast } = useToast();
 
-  const fromName = edge?.fromNode?.name || edge?.source || '?';
-  const toName = edge?.toNode?.name || edge?.target || '?';
+  const fromName = edge?.fromNode?.name || edge?.source || "?";
+  const toName = edge?.toNode?.name || edge?.target || "?";
 
   const handleSave = async () => {
     setSaving(true);
     try {
       await api.put(`/edges/${edge.id}`, {
         label: label || null,
-        capacity: capacity !== '' ? Number.parseFloat(capacity) : null,
+        capacity: capacity !== "" ? Number.parseFloat(capacity) : null,
         direction,
       });
       onSaved?.();
       onClose();
     } catch (e) {
-      showToast('Gagal: ' + (e.response?.data?.error || e.message), 'error');
+      showToast("Gagal: " + (e.response?.data?.error || e.message), "error");
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async () => {
-    if (!confirm('Yakin hapus edge ini?')) return;
+    if (!confirm("Yakin hapus edge ini?")) return;
     try {
       await api.delete(`/edges/${edge.id}`);
       onDelete?.(edge.id);
       onClose();
     } catch (e) {
-      showToast('Gagal: ' + (e.response?.data?.error || e.message), 'error');
+      showToast("Gagal: " + (e.response?.data?.error || e.message), "error");
     }
   };
 
   return (
     <Modal isOpen={true} onClose={onClose} title="Edit Edge" width="sm">
-      <div className="text-xs text-text-muted mb-3">{fromName} → {toName}</div>
+      <div className="text-xs text-text-muted mb-3">
+        {fromName} → {toName}
+      </div>
 
       <div className="flex flex-col gap-3">
         <Input
@@ -78,8 +80,8 @@ export default function EdgeEditModal({ edge, onClose, onSaved, onDelete }) {
                 onClick={() => setDirection(opt.value)}
                 className={`flex-1 py-2.5 px-3 rounded-md text-xs font-semibold cursor-pointer transition-all border-2 flex items-center justify-center gap-1.5 ${
                   direction === opt.value
-                    ? 'border-primary bg-bg-selected text-text-primary'
-                    : 'border-border bg-bg-card text-text-secondary'
+                    ? "border-primary bg-bg-selected text-text-primary"
+                    : "border-border bg-bg-card text-text-secondary"
                 }`}
               >
                 <span className="text-base">{opt.icon}</span>
@@ -91,10 +93,14 @@ export default function EdgeEditModal({ edge, onClose, onSaved, onDelete }) {
 
         <div className="flex gap-2 pt-3 border-t border-border">
           <Button variant="primary" className="flex-1" onClick={handleSave} disabled={saving}>
-            {saving ? 'Menyimpan...' : 'Simpan'}
+            {saving ? "Menyimpan..." : "Simpan"}
           </Button>
-          <Button variant="danger" onClick={handleDelete}>Hapus</Button>
-          <Button variant="secondary" onClick={onClose}>Batal</Button>
+          <Button variant="danger" onClick={handleDelete}>
+            Hapus
+          </Button>
+          <Button variant="secondary" onClick={onClose}>
+            Batal
+          </Button>
         </div>
       </div>
     </Modal>

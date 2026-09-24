@@ -6,14 +6,33 @@ import TopologyWizard from "../import/TopologyWizard";
 
 const DATA_MODES = ["AUTO", "HYBRID", "MANUAL"];
 
-function StatusDot({ node }) {
-  let color = "bg-[#4CAF50]";
-  if (node.is_locked) {
-    color = "bg-[#FF9800]";
-  } else if (node.pumpStatus === "OFFLINE" || node.pumpStatus === "ERROR") {
-    color = "bg-[#F44336]";
+const STATUS_MAP = {
+  ONLINE: { color: "#22C55E", bg: "#DCFCE7", border: "#BBF7D0", label: "Online" },
+  OFFLINE: { color: "#EF4444", bg: "#FEE2E2", border: "#FECACA", label: "Offline" },
+  ERROR: { color: "#F97316", bg: "#FFEDD5", border: "#FED7AA", label: "Error" },
+};
+
+function StatusBadge({ node }) {
+  if (node.isLocked) {
+    return (
+      <span
+        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold"
+        style={{ background: "#FEF9C3", color: "#CA8A04", border: "1px solid #FDE68A" }}
+      >
+        🔒 Locked
+      </span>
+    );
   }
-  return <span className={`inline-block w-2 h-2 rounded-full flex-shrink-0 ${color}`} />;
+  const cfg = STATUS_MAP[node.status] || STATUS_MAP.ONLINE;
+  return (
+    <span
+      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold"
+      style={{ background: cfg.bg, color: cfg.color, border: "1px solid " + cfg.border }}
+    >
+      <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: cfg.color }} />
+      {cfg.label}
+    </span>
+  );
 }
 
 function DataModeSelect({ node, onSaved }) {
@@ -42,7 +61,10 @@ function DataModeSelect({ node, onSaved }) {
 
   if (!editing) {
     return (
-      <button onClick={() => setEditing(true)} className="text-[10px] px-1.5 py-0.5 rounded bg-bg-badge border border-border-light cursor-pointer hover:bg-bg-hover text-text-primary">
+      <button
+        onClick={() => setEditing(true)}
+        className="text-[10px] px-1.5 py-0.5 rounded bg-bg-badge border border-border-light cursor-pointer hover:bg-bg-hover text-text-primary"
+      >
         {node.dataMode || "AUTO"}
       </button>
     );
@@ -50,14 +72,23 @@ function DataModeSelect({ node, onSaved }) {
 
   return (
     <div className="flex items-center gap-1">
-      <select value={value} onChange={(e) => setValue(e.target.value)} className="input-base text-[10px] py-0.5 px-1 w-20" disabled={saving}>
+      <select
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        className="input-base text-[10px] py-0.5 px-1 w-20"
+        disabled={saving}
+      >
         {DATA_MODES.map((m) => (
           <option key={m} value={m}>
             {m}
           </option>
         ))}
       </select>
-      <button onClick={handleSave} className="text-[10px] text-primary hover:underline bg-transparent border-none cursor-pointer" disabled={saving}>
+      <button
+        onClick={handleSave}
+        className="text-[10px] text-primary hover:underline bg-transparent border-none cursor-pointer"
+        disabled={saving}
+      >
         ✓
       </button>
       <button
@@ -73,7 +104,16 @@ function DataModeSelect({ node, onSaved }) {
   );
 }
 
-function NodesTab({ zoneId, onEdit, onRefresh, onUnlock: _onUnlock, onNodeCreate, refreshKey, zones = [] }) {
+// Tab untuk Node
+function NodesTab({
+  zoneId,
+  onEdit,
+  onRefresh,
+  onUnlock: _onUnlock,
+  onNodeCreate,
+  refreshKey,
+  zones = [],
+}) {
   const [nodes, setNodes] = useState([]);
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
@@ -101,31 +141,10 @@ function NodesTab({ zoneId, onEdit, onRefresh, onUnlock: _onUnlock, onNodeCreate
 
   async function handleLockToggle(node) {
     try {
-      await api.put(`/nodes/${node.id}/lock`, { locked: !node.is_locked });
+      await api.put(`/nodes/${node.id}/lock`);
       loadNodes();
     } catch (e) {
       showToast("Gagal: " + (e.response?.data?.error || e.message), "error");
-    }
-  }
-
-  async function handleRefresh(node) {
-    try {
-      await api.post(`/nodes/${node.id}/refresh`);
-      loadNodes();
-      onRefresh?.();
-    } catch (e) {
-      showToast("Gagal refresh: " + (e.response?.data?.error || e.message), "error");
-    }
-  }
-
-  async function handleRefreshOffline() {
-    try {
-      const res = await api.post("/nodes/refresh-offline");
-      showToast(`${res.data.count} node offline di-refresh`, "success");
-      loadNodes();
-      onRefresh?.();
-    } catch (e) {
-      showToast("Gagal refresh offline: " + (e.response?.data?.error || e.message), "error");
     }
   }
 
@@ -165,7 +184,10 @@ function NodesTab({ zoneId, onEdit, onRefresh, onUnlock: _onUnlock, onNodeCreate
     if (!targetZoneId) return;
     setBulkActionLoading(true);
     try {
-      await api.put("/nodes/bulk-update-zone", { ids: Array.from(selectedIds), zoneId: targetZoneId });
+      await api.put("/nodes/bulk-update-zone", {
+        ids: Array.from(selectedIds),
+        zoneId: targetZoneId,
+      });
       showToast(`${selectedIds.size} node dipindahkan`, "success");
       setSelectedIds(new Set());
       loadNodes();
@@ -178,28 +200,38 @@ function NodesTab({ zoneId, onEdit, onRefresh, onUnlock: _onUnlock, onNodeCreate
   }
 
   const filtered = nodes.filter((n) => {
-    const matchSearch = n.name.toLowerCase().includes(search.toLowerCase()) || n.nodeId?.toLowerCase().includes(search.toLowerCase());
+    const matchSearch =
+      n.name.toLowerCase().includes(search.toLowerCase()) ||
+      n.nodeId?.toLowerCase().includes(search.toLowerCase());
     if (!matchSearch) return false;
     if (!filterStatus) return true;
-    if (filterStatus === "locked") return n.is_locked;
-    if (filterStatus === "offline") return n.pumpStatus === "OFFLINE" || n.pumpStatus === "ERROR";
-    if (filterStatus === "ready") return !n.is_locked && n.pumpStatus !== "OFFLINE" && n.pumpStatus !== "ERROR";
+    if (filterStatus === "locked") return n.isLocked;
+    if (filterStatus === "offline") return n.status === "OFFLINE" || n.status === "ERROR";
+    if (filterStatus === "ready")
+      return !n.isLocked && n.status !== "OFFLINE" && n.status !== "ERROR";
     return true;
   });
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari node..." className="input-base text-xs flex-1" />
-        <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="input-base text-xs w-32">
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Cari node..."
+          className="input-base text-xs flex-1"
+        />
+        <select
+          value={filterStatus}
+          onChange={(e) => setFilterStatus(e.target.value)}
+          className="input-base text-xs w-32"
+        >
           <option value="">Semua Status</option>
           <option value="ready">Ready</option>
           <option value="locked">Locked</option>
           <option value="offline">Offline</option>
         </select>
-        <Button variant="secondary" size="sm" onClick={handleRefreshOffline}>
-          🔄 Refresh Offline
-        </Button>
         <Button variant="primary" size="sm" onClick={onNodeCreate}>
           + Tambah
         </Button>
@@ -208,14 +240,21 @@ function NodesTab({ zoneId, onEdit, onRefresh, onUnlock: _onUnlock, onNodeCreate
       {loading ? (
         <div className="text-center py-8 text-text-muted text-xs">Memuat...</div>
       ) : filtered.length === 0 ? (
-        <div className="text-center py-8 text-text-muted text-xs">{search ? "Tidak ditemukan" : "Tidak ada node"}</div>
+        <div className="text-center py-8 text-text-muted text-xs">
+          {search ? "Tidak ditemukan" : "Tidak ada node"}
+        </div>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
               <tr className="border-b border-border">
                 <th className="px-2 py-2 w-8">
-                  <input type="checkbox" checked={filtered.length > 0 && selectedIds.size === filtered.length} onChange={toggleSelectAll} className="cursor-pointer" />
+                  <input
+                    type="checkbox"
+                    checked={filtered.length > 0 && selectedIds.size === filtered.length}
+                    onChange={toggleSelectAll}
+                    className="cursor-pointer"
+                  />
                 </th>
                 <th className="px-2 py-2 text-left text-text-muted font-semibold">Status</th>
                 <th className="px-2 py-2 text-left text-text-muted font-semibold">Node ID</th>
@@ -229,18 +268,29 @@ function NodesTab({ zoneId, onEdit, onRefresh, onUnlock: _onUnlock, onNodeCreate
             </thead>
             <tbody>
               {filtered.map((node) => (
-                <tr key={node.id} className={`border-b border-border-light hover:bg-bg-hover ${selectedIds.has(node.id) ? 'bg-primary/5' : ''}`}>
+                <tr
+                  key={node.id}
+                  className={`border-b border-border-light hover:bg-bg-hover ${selectedIds.has(node.id) ? "bg-primary/5" : ""}`}
+                >
                   <td className="px-2 py-2">
-                    <input type="checkbox" checked={selectedIds.has(node.id)} onChange={() => toggleSelect(node.id)} className="cursor-pointer" />
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(node.id)}
+                      onChange={() => toggleSelect(node.id)}
+                      className="cursor-pointer"
+                    />
                   </td>
                   <td className="px-2 py-2">
-                    <StatusDot node={node} />
+                    <StatusBadge node={node} />
                   </td>
                   <td className="px-2 py-2 font-semibold text-text-primary">{node.nodeId}</td>
                   <td className="px-2 py-2 text-text-primary">{node.name}</td>
                   <td className="px-2 py-2">
                     <span className="inline-flex items-center gap-1">
-                      <span className="w-2 h-2 rounded-sm flex-shrink-0" style={{ background: node.type?.color || "#ccc" }} />
+                      <span
+                        className="w-2 h-2 rounded-sm flex-shrink-0"
+                        style={{ background: node.type?.color || "#ccc" }}
+                      />
                       <span className="text-text-secondary">{node.type?.code || "-"}</span>
                     </span>
                   </td>
@@ -251,24 +301,31 @@ function NodesTab({ zoneId, onEdit, onRefresh, onUnlock: _onUnlock, onNodeCreate
                   <td className="px-2 py-2 text-text-muted">{node.scadaCode || "-"}</td>
                   <td className="px-2 py-2">
                     <div className="flex gap-1 justify-end">
-                      {node.is_locked ? (
-                        <button onClick={() => handleLockToggle(node)} className="text-[10px] px-1.5 py-0.5 rounded bg-warning/20 text-warning border border-warning/30 cursor-pointer hover:bg-warning/30" title="Unlock">
-                          🔓
+                      {node.isLocked ? (
+                        <button
+                          onClick={() => handleLockToggle(node)}
+                          className="text-[10px] px-1.5 py-0.5 rounded bg-warning/20 text-warning border border-warning/30 cursor-pointer hover:bg-warning/30"
+                          title="Unlock"
+                        >
+                          🔓 Unlock
                         </button>
                       ) : (
                         <>
-                          <button onClick={() => onEdit?.(node)} className="text-[10px] px-1.5 py-0.5 rounded bg-primary/20 text-primary border border-primary/30 cursor-pointer hover:bg-primary/30" title="Edit">
-                            ✏️
+                          <button
+                            onClick={() => onEdit?.(node)}
+                            className="text-[10px] px-1.5 py-0.5 rounded bg-primary/20 text-primary border border-primary/30 cursor-pointer hover:bg-primary/30"
+                            title="Edit"
+                          >
+                            ✏️ Edit
                           </button>
-                          <button onClick={() => handleLockToggle(node)} className="text-[10px] px-1.5 py-0.5 rounded bg-warning/20 text-warning border border-warning/30 cursor-pointer hover:bg-warning/30" title="Lock">
-                            🔒
+                          <button
+                            onClick={() => handleLockToggle(node)}
+                            className="text-[10px] px-1.5 py-0.5 rounded bg-warning/20 text-warning border border-warning/30 cursor-pointer hover:bg-warning/30"
+                            title="Lock"
+                          >
+                            🔒 Lock
                           </button>
                         </>
-                      )}
-                      {(node.pumpStatus === "OFFLINE" || node.pumpStatus === "ERROR") && (
-                        <button onClick={() => handleRefresh(node)} className="text-[10px] px-1.5 py-0.5 rounded bg-info/20 text-info border border-info/30 cursor-pointer hover:bg-info/30" title="Refresh">
-                          🔄
-                        </button>
                       )}
                     </div>
                   </td>
@@ -282,14 +339,32 @@ function NodesTab({ zoneId, onEdit, onRefresh, onUnlock: _onUnlock, onNodeCreate
         <div className="flex items-center gap-2 p-2 rounded-lg bg-primary/5 border border-primary/20">
           <span className="text-[10px] font-semibold text-primary">{selectedIds.size} dipilih</span>
           <div className="flex-1" />
-          <select onChange={(e) => { if (e.target.value) handleBulkMoveZone(e.target.value); e.target.value = ''; }} className="input-base text-[10px] py-1 px-2 w-32" disabled={bulkActionLoading}>
+          <select
+            onChange={(e) => {
+              if (e.target.value) handleBulkMoveZone(e.target.value);
+              e.target.value = "";
+            }}
+            className="input-base text-[10px] py-1 px-2 w-32"
+            disabled={bulkActionLoading}
+          >
             <option value="">Pindah Zona</option>
-            {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
+            {zones.map((z) => (
+              <option key={z.id} value={z.id}>
+                {z.name}
+              </option>
+            ))}
           </select>
-          <button onClick={handleBulkDelete} disabled={bulkActionLoading} className="text-[10px] px-2 py-1 rounded bg-error/20 text-error border border-error/30 cursor-pointer hover:bg-error/30 disabled:opacity-50">
-            {bulkActionLoading ? '...' : '🗑️ Hapus'}
+          <button
+            onClick={handleBulkDelete}
+            disabled={bulkActionLoading}
+            className="text-[10px] px-2 py-1 rounded bg-error/20 text-error border border-error/30 cursor-pointer hover:bg-error/30 disabled:opacity-50"
+          >
+            {bulkActionLoading ? "..." : "🗑️ Hapus"}
           </button>
-          <button onClick={() => setSelectedIds(new Set())} className="text-[10px] px-2 py-1 rounded bg-bg-sidebar border border-border text-text-muted cursor-pointer hover:bg-bg-hover">
+          <button
+            onClick={() => setSelectedIds(new Set())}
+            className="text-[10px] px-2 py-1 rounded bg-bg-sidebar border border-border text-text-muted cursor-pointer hover:bg-bg-hover"
+          >
             ✕ Batal
           </button>
         </div>
@@ -299,6 +374,7 @@ function NodesTab({ zoneId, onEdit, onRefresh, onUnlock: _onUnlock, onNodeCreate
   );
 }
 
+// Tab Zone
 function ZoneTab({ zones, onSaved }) {
   const [newName, setNewName] = useState("");
   const [newCode, setNewCode] = useState("");
@@ -390,44 +466,105 @@ function ZoneTab({ zones, onSaved }) {
 
   function renderForm() {
     return (
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3 p-3 rounded-xl bg-bg-card border border-border-light">
+      <form
+        onSubmit={handleSubmit}
+        className="flex flex-col gap-3 p-3 rounded-xl bg-bg-card border border-border-light"
+      >
         <div className="text-[10px] font-semibold text-text-muted uppercase tracking-wider">
           {editingZoneId ? "Edit Zona" : "Tambah Zona Baru"}
         </div>
         <div className="flex gap-2">
-          <input type="text" value={newCode} onChange={(e) => setNewCode(e.target.value)} placeholder="Kode (Z1)" className="input-base text-xs w-24" required />
-          <input type="text" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nama Zona" className="input-base text-xs flex-1" required />
+          <input
+            type="text"
+            value={newCode}
+            onChange={(e) => setNewCode(e.target.value)}
+            placeholder="Kode (Z1)"
+            className="input-base text-xs w-24"
+            required
+          />
+          <input
+            type="text"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="Nama Zona"
+            className="input-base text-xs flex-1"
+            required
+          />
         </div>
-        <textarea value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="Deskripsi (opsional)" className="input-base text-xs" rows={2} />
+        <textarea
+          value={newDesc}
+          onChange={(e) => setNewDesc(e.target.value)}
+          placeholder="Deskripsi (opsional)"
+          className="input-base text-xs"
+          rows={2}
+        />
         <div className="text-[10px] font-semibold text-text-muted uppercase tracking-wider border-t border-border pt-2">
           Konfigurasi DMA
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="text-[10px] text-text-muted">Target NRW (%)</label>
-            <input type="number" step="0.1" min="0" max="100" value={targetNRW} onChange={(e) => setTargetNRW(e.target.value)} className="input-base text-xs w-full" />
+            <input
+              type="number"
+              step="0.1"
+              min="0"
+              max="100"
+              value={targetNRW}
+              onChange={(e) => setTargetNRW(e.target.value)}
+              className="input-base text-xs w-full"
+            />
           </div>
           <div>
             <label className="text-[10px] text-text-muted">Jam Operasi</label>
             <div className="flex items-center gap-1">
-              <input type="number" min="0" max="23" value={operatingHoursStart} onChange={(e) => setOperatingHoursStart(e.target.value)} className="input-base text-xs w-12" />
+              <input
+                type="number"
+                min="0"
+                max="23"
+                value={operatingHoursStart}
+                onChange={(e) => setOperatingHoursStart(e.target.value)}
+                className="input-base text-xs w-12"
+              />
               <span className="text-text-muted">-</span>
-              <input type="number" min="0" max="23" value={operatingHoursEnd} onChange={(e) => setOperatingHoursEnd(e.target.value)} className="input-base text-xs w-12" />
+              <input
+                type="number"
+                min="0"
+                max="23"
+                value={operatingHoursEnd}
+                onChange={(e) => setOperatingHoursEnd(e.target.value)}
+                className="input-base text-xs w-12"
+              />
             </div>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className="text-[10px] text-text-muted">Tekanan Min (bar)</label>
-            <input type="number" step="0.1" min="0" value={minPressure} onChange={(e) => setMinPressure(e.target.value)} className="input-base text-xs w-full" />
+            <input
+              type="number"
+              step="0.1"
+              min="0"
+              value={minPressure}
+              onChange={(e) => setMinPressure(e.target.value)}
+              className="input-base text-xs w-full"
+            />
           </div>
           <div>
             <label className="text-[10px] text-text-muted">Tekanan Max (bar)</label>
-            <input type="number" step="0.1" min="0" value={maxPressure} onChange={(e) => setMaxPressure(e.target.value)} className="input-base text-xs w-full" />
+            <input
+              type="number"
+              step="0.1"
+              min="0"
+              value={maxPressure}
+              onChange={(e) => setMaxPressure(e.target.value)}
+              className="input-base text-xs w-full"
+            />
           </div>
         </div>
         <div className="flex gap-2 justify-end">
-          <Button type="button" variant="ghost" size="sm" onClick={resetForm}>Batal</Button>
+          <Button type="button" variant="ghost" size="sm" onClick={resetForm}>
+            Batal
+          </Button>
           <Button type="submit" variant="primary" size="sm" disabled={loading}>
             {loading ? "Menyimpan..." : "Simpan"}
           </Button>
@@ -439,7 +576,14 @@ function ZoneTab({ zones, onSaved }) {
   return (
     <div className="flex flex-col gap-3">
       {!showForm && (
-        <Button variant="primary" size="sm" onClick={() => { resetForm(); setShowForm(true); }}>
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={() => {
+            resetForm();
+            setShowForm(true);
+          }}
+        >
           + Tambah Zona
         </Button>
       )}
@@ -453,20 +597,37 @@ function ZoneTab({ zones, onSaved }) {
               <span className="text-sm">📍</span>
               <div className="flex-1 min-w-0">
                 <div className="text-xs font-semibold text-text-primary truncate">{z.name}</div>
-                <div className="text-[10px] text-text-muted">{z.code} {z.dmaConfig?.targetNRW ? `• NRW: ${z.dmaConfig.targetNRW}%` : ''}</div>
+                <div className="text-[10px] text-text-muted">
+                  {z.code} {z.dmaConfig?.targetNRW ? `• NRW: ${z.dmaConfig.targetNRW}%` : ""}
+                </div>
               </div>
-              <button onClick={() => openEdit(z)} className="text-text-faint hover:text-primary text-sm bg-transparent border-none cursor-pointer" title="Edit">✏️</button>
-              <button onClick={() => handleDelete(z.id)} className="text-text-faint hover:text-error text-sm bg-transparent border-none cursor-pointer" title="Hapus">🗑</button>
+              <button
+                onClick={() => openEdit(z)}
+                className="text-text-faint hover:text-primary text-sm bg-transparent border-none cursor-pointer"
+                title="Edit"
+              >
+                ✏️
+              </button>
+              <button
+                onClick={() => handleDelete(z.id)}
+                className="text-text-faint hover:text-error text-sm bg-transparent border-none cursor-pointer"
+                title="Hapus"
+              >
+                🗑
+              </button>
             </div>
             {showForm && editingZoneId === z.id && renderForm()}
           </div>
         ))}
-        {zones.length === 0 && <div className="text-center py-6 text-text-muted text-xs">Tidak ada zona</div>}
+        {zones.length === 0 && (
+          <div className="text-center py-6 text-text-muted text-xs">Tidak ada zona</div>
+        )}
       </div>
     </div>
   );
 }
 
+// Import File Function
 function ImportTab({ onImported }) {
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState([]);
@@ -483,8 +644,10 @@ function ImportTab({ onImported }) {
       showToast("File harus .csv", "warning");
       return;
     }
+
     setFile(selected);
     setResult(null);
+
     const text = await selected.text();
     const lines = text.split("\n").slice(0, 6);
     const headers = lines[0]?.split(",").map((h) => h.trim()) || [];
@@ -507,9 +670,16 @@ function ImportTab({ onImported }) {
     try {
       const formData = new FormData();
       formData.append("file", file);
-      const res = await api.post("/import/nodes", formData, { headers: { "Content-Type": "multipart/form-data" } });
+
+      const res = await api.post("/import/nodes", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
       setResult(res.data);
-      showToast(`Import selesai: ${res.data.created} dibuat, ${res.data.skipped} dilewati`, "success");
+      showToast(
+        `Import selesai: ${res.data.created} dibuat, ${res.data.skipped} dilewati`,
+        "success"
+      );
+
       if (res.data.created > 0) {
         setShowWizard(true);
         onImported?.();
@@ -523,16 +693,36 @@ function ImportTab({ onImported }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="text-xs text-text-muted">
-        <p className="mb-1">
-          <strong>Format kolom wajib:</strong> nodeId, name, typeId
-        </p>
-        <p className="mb-1">
-          <strong>Kolom opsional:</strong> zoneId, zoneCode, sr, flowMeter, scadaCode, typeCode, dataMode
-        </p>
-        <p>
-          Contoh: <code>NODE-001,Intake Cikalong,1,,0,12.5,SCADA-001,AUTO</code>
-        </p>
+      <div className="text-xs text-text-muted space-y-2">
+        <div>
+          <p className="font-semibold text-text-primary mb-0.5">Format 1: Standard Node Import</p>
+          <p className="mb-1">
+            <strong>Kolom Wajib:</strong> <code>nodeId, name, typeCode</code>
+            <br />
+            <strong>Kolom Opsional:</strong>{" "}
+            <code>meterType, zoneCode, sr, maxFlowMeter, scadaCode</code>
+          </p>
+          <p>
+            <strong>Contoh:</strong>{" "}
+            <code>SRC-01, SRC Mata Air, SRC, US, Z1, 12, 15.5, SCADA-001</code>
+          </p>
+        </div>
+
+        <div className="pt-1 border-t border-gray-100">
+          <p className="font-semibold text-text-primary mb-0.5">
+            Format 2: Simulation Format (Auto-detect)
+          </p>
+          <p className="mb-1">
+            <strong>Kolom Wajib:</strong>{" "}
+            <code>nodeId, zoneCode, baseFlow, basePressure, variance, profile</code>
+          </p>
+          <p>
+            <strong>Contoh:</strong> <code>SRC-MATA-AIR, Z1, 200, 4.5, 0.05, HULU</code>
+          </p>
+          <p className="text-[11px] text-text-muted italic mt-0.5">
+            *Terdeteksi otomatis jika kolom baseFlow/variance/profile tersedia (khusus seeding).
+          </p>
+        </div>
       </div>
 
       <div
@@ -547,7 +737,13 @@ function ImportTab({ onImported }) {
           }
         }}
       >
-        <input ref={fileInputRef} type="file" accept=".csv" onChange={handleFileChange} className="hidden" />
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".csv"
+          onChange={handleFileChange}
+          className="hidden"
+        />
         {file ? (
           <div>
             <p className="text-sm font-semibold text-text-primary">{file.name}</p>
@@ -560,7 +756,9 @@ function ImportTab({ onImported }) {
 
       {preview.length > 0 && (
         <div>
-          <h4 className="text-xs font-semibold text-text-secondary mb-2">Preview (5 baris pertama)</h4>
+          <h4 className="text-xs font-semibold text-text-secondary mb-2">
+            Preview (5 baris pertama)
+          </h4>
           <div className="overflow-x-auto max-h-40 overflow-y-auto">
             <table className="w-full text-xs">
               <thead>
@@ -589,14 +787,26 @@ function ImportTab({ onImported }) {
       )}
 
       {result && (
-        <div className={`p-3 rounded-lg text-xs ${result.errors?.length > 0 ? "bg-yellow-50 border border-yellow-200" : "bg-green-50 border border-green-200"}`}>
+        <div
+          className="p-3 rounded-lg text-xs border"
+          style={{
+            background:
+              result.errors?.length > 0 ? "var(--color-warning-bg)" : "var(--color-success-bg)",
+            borderColor:
+              result.errors?.length > 0
+                ? "var(--color-warning-border)"
+                : "var(--color-success-border)",
+            color:
+              result.errors?.length > 0 ? "var(--color-warning-text)" : "var(--color-success-text)",
+          }}
+        >
           <p className="font-semibold mb-1">
             Total: {result.total} | Dibuat: {result.created} | Dilewati: {result.skipped}
           </p>
           {result.errors?.length > 0 && (
             <div className="mt-2 max-h-24 overflow-y-auto">
               {result.errors.map((e, i) => (
-                <p key={i} className="text-red-600">
+                <p key={i} style={{ color: "var(--color-error-text)" }}>
                   Baris {e.row}: {e.message}
                 </p>
               ))}
@@ -614,7 +824,10 @@ function ImportTab({ onImported }) {
       <TopologyWizard
         isOpen={showWizard}
         onClose={() => setShowWizard(false)}
-        onCreated={() => { setShowWizard(false); onImportWithLayout?.(); }}
+        onCreated={() => {
+          setShowWizard(false);
+          onImportWithLayout?.();
+        }}
         importResult={result}
         zoneId={null}
       />
@@ -622,7 +835,77 @@ function ImportTab({ onImported }) {
   );
 }
 
-export default function DataNodeManagementPanel({ isOpen, onClose, zones, onZonesSaved, onRefresh, activeZoneId, onNodeEdit, onNodeCreate, onImportWithLayout }) {
+// Cleanup Tab
+function CleanupTab({ onRefresh }) {
+  const [loading, setLoading] = useState(false);
+  const { showToast } = useToast();
+
+  async function handleCleanup() {
+    if (
+      !confirm(
+        "Hapus SEMUA data node & edge yang sudah di-soft-delete secara permanen?\n\nTindakan ini tidak dapat dibatalkan."
+      )
+    )
+      return;
+    setLoading(true);
+    try {
+      const res = await api.post("/nodes/bulk-hard-delete", {});
+      showToast(`${res.data.deleted} data berhasil dihapus permanen`, "success");
+      onRefresh?.();
+    } catch (e) {
+      showToast("Gagal: " + (e.response?.data?.error || e.message), "error");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="p-4 rounded-xl bg-bg-card border border-border-light">
+        <h3 className="text-xs font-bold text-text-primary mb-2">
+          🗑️ Hapus Permanen Data Soft-Deleted
+        </h3>
+        <p className="text-[11px] text-text-muted mb-3">
+          Ketika node dihapus melalui UI, data tidak benar-benar hilang dari database (soft-delete).
+          Fitur ini akan menghapus permanen semua data yang sudah soft-delete, termasuk edges dan
+          readings terkait.
+        </p>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleCleanup}
+            disabled={loading}
+            className="text-[11px] px-3 py-1.5 rounded-lg bg-error/20 text-error border border-error/30 cursor-pointer hover:bg-error/30 disabled:opacity-50 font-semibold"
+          >
+            {loading ? "Menghapus..." : "🗑️ Hapus Permanen Semua Data Soft-Deleted"}
+          </button>
+        </div>
+      </div>
+      <div className="p-4 rounded-xl bg-bg-card border border-border-light">
+        <h3 className="text-xs font-bold text-text-primary mb-2">ℹ️ Informasi</h3>
+        <ul className="text-[11px] text-text-muted space-y-1 list-disc list-inside">
+          <li>Soft-delete = data masih ada di DB tapi tidak tampil di UI</li>
+          <li>Hard-delete = data benar-benar hilang dari DB</li>
+          <li>Readings (data historis) sudah otomatis hard-delete saat node soft-delete</li>
+          <li>Edges yang terkait akan ikut dihapus permanen</li>
+          <li>Tindakan ini tidak dapat dibatalkan</li>
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+// for output
+export default function DataNodeManagementPanel({
+  isOpen,
+  onClose,
+  zones,
+  onZonesSaved,
+  onRefresh,
+  activeZoneId,
+  onNodeEdit,
+  onNodeCreate,
+  onImportWithLayout,
+}) {
   const [activeTab, setActiveTab] = useState("nodes");
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -632,6 +915,7 @@ export default function DataNodeManagementPanel({ isOpen, onClose, zones, onZone
     { id: "nodes", label: "Nodes", icon: "📋" },
     { id: "zones", label: "Zona", icon: "🌐" },
     { id: "import", label: "Import", icon: "📥" },
+    { id: "cleanup", label: "Cleanup", icon: "🗑️" },
   ];
 
   function handleRefresh() {
@@ -647,10 +931,17 @@ export default function DataNodeManagementPanel({ isOpen, onClose, zones, onZone
         if (e.key === "Escape") onClose();
       }}
     >
-      <div className="bg-bg-card rounded-xl shadow-2xl border border-border w-[95vw] h-[85vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <div
+        className="bg-bg-card rounded-xl shadow-2xl border border-border w-[95vw] h-[85vh] flex flex-col overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between px-5 py-3 border-b border-border">
           <h2 className="text-sm font-bold text-text-primary">📊 Data Node Management</h2>
-          <button onClick={onClose} className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-bg-hover cursor-pointer bg-transparent border-none text-text-muted text-lg">
+          <button
+            onClick={onClose}
+            className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-bg-hover cursor-pointer bg-transparent border-none text-text-muted text-lg"
+          >
             ✕
           </button>
         </div>
@@ -659,13 +950,24 @@ export default function DataNodeManagementPanel({ isOpen, onClose, zones, onZone
 
         <div className="flex-1 overflow-y-auto px-5 py-4">
           <TabPanel active={activeTab === "nodes"} id="nodes">
-            <NodesTab zoneId={activeZoneId} onEdit={onNodeEdit} onRefresh={handleRefresh} onUnlock={handleRefresh} onNodeCreate={onNodeCreate} refreshKey={refreshKey} zones={zones} />
+            <NodesTab
+              zoneId={activeZoneId}
+              onEdit={onNodeEdit}
+              onRefresh={handleRefresh}
+              onUnlock={handleRefresh}
+              onNodeCreate={onNodeCreate}
+              refreshKey={refreshKey}
+              zones={zones}
+            />
           </TabPanel>
           <TabPanel active={activeTab === "zones"} id="zones">
             <ZoneTab zones={zones} onSaved={onZonesSaved} />
           </TabPanel>
           <TabPanel active={activeTab === "import"} id="import">
             <ImportTab onImported={handleRefresh} />
+          </TabPanel>
+          <TabPanel active={activeTab === "cleanup"} id="cleanup">
+            <CleanupTab onRefresh={handleRefresh} />
           </TabPanel>
         </div>
       </div>

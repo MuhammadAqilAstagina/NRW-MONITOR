@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import api from '../api/axios';
+import { useState, useEffect, useCallback } from "react";
+import api from "../api/axios";
 
 export function useNrwHistory(zoneId) {
   const [data, setData] = useState([]);
@@ -10,7 +10,7 @@ export function useNrwHistory(zoneId) {
     setLoading(true);
     setError(null);
     try {
-      const params = zoneId ? `?zoneId=${zoneId}` : '';
+      const params = zoneId ? `?zoneId=${zoneId}` : "";
       const res = await api.get(`/nrw-calculations/history${params}`);
       setData(res.data || []);
     } catch (e) {
@@ -20,7 +20,9 @@ export function useNrwHistory(zoneId) {
     }
   }, [zoneId]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
   return { data, loading, error, refetch: fetchData };
 }
@@ -33,7 +35,7 @@ export function useComputeNrw() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.post('/nrw-calculations/compute', { zoneId, periodStart, periodEnd });
+      const res = await api.post("/nrw-calculations/compute", { zoneId, periodStart, periodEnd });
       return res.data;
     } catch (e) {
       setError(e.message);

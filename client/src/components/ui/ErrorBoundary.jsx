@@ -1,4 +1,4 @@
-import { Component } from 'react';
+import { Component } from "react";
 
 export default class ErrorBoundary extends Component {
   constructor(props) {
@@ -11,7 +11,7 @@ export default class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    console.error('ErrorBoundary caught:', error, errorInfo);
+    console.error("ErrorBoundary caught:", error, errorInfo);
   }
 
   render() {
@@ -22,7 +22,7 @@ export default class ErrorBoundary extends Component {
             <div className="text-4xl mb-4">⚠️</div>
             <h2 className="text-lg font-bold text-text-primary mb-2">Terjadi Kesalahan</h2>
             <p className="text-sm text-text-secondary mb-4">
-              {this.state.error?.message || 'Terjadi error yang tidak terduga'}
+              {this.state.error?.message || "Terjadi error yang tidak terduga"}
             </p>
             <button
               onClick={() => {

@@ -1,4 +1,4 @@
-import { useNrwHistory } from './useNrwCalculation';
+import { useNrwHistory } from "./useNrwCalculation";
 
 export function useLatestNrw(zoneId) {
   const { data, loading, refetch } = useNrwHistory(zoneId);

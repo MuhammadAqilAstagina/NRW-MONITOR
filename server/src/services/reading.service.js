@@ -1,6 +1,5 @@
-const { reading: readingRepository, node: nodeRepository } = require('../repositories');
-const { audit: auditRepository } = require('../repositories');
-const { NotFoundError } = require('../utils/errors');
+import { reading as readingRepository, node as nodeRepository } from '../repositories/index.js';
+import { NotFoundError } from '../utils/errors.js';
 
 async function getReadingByNodeId(nodeId) {
   const reading = await readingRepository.findByNodeId(nodeId);
@@ -11,34 +10,13 @@ async function getReadingByNodeId(nodeId) {
 async function upsertReading(nodeId, data, actorId) {
   const { produksi, distribusi, billed, debitAir, pemakaian } = data;
   const nrw = (produksi || 0) - (pemakaian || 0);
-
-  const reading = await readingRepository.upsertReading(nodeId, {
-    produksi,
-    distribusi,
-    billed,
-    debitAir,
-    pemakaian,
-    nrw,
-  });
-
-  await auditRepository.log({
-    entityType: 'Reading',
-    entityId: String(nodeId),
-    action: 'UPSERT',
-    newData: { produksi, distribusi, billed, debitAir, pemakaian },
-    actorId: String(actorId || 'SYSTEM'),
-  });
-
-  return reading;
+  return readingRepository.upsertReading(nodeId, { produksi, distribusi, billed, debitAir, pemakaian, nrw });
 }
 
-async function getReadingNodeId(nodeId) {
-  const node = await nodeRepository.findById(nodeId);
-  return node?.zoneId || null;
+async function getReadings(zoneId) {
+  const where = {};
+  if (zoneId) where.node = { zoneId: Number(zoneId) };
+  return readingRepository.findMany({ where, include: { node: { select: { nodeId: true, name: true } } } });
 }
 
-module.exports = {
-  getReadingByNodeId,
-  upsertReading,
-  getReadingNodeId,
-};
+export { getReadingByNodeId, upsertReading, getReadings };

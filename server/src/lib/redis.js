@@ -1,4 +1,4 @@
-const { createClient } = require('redis');
+import { createClient } from 'redis';
 
 let redisClient = null;
 let isConnected = false;
@@ -98,19 +98,15 @@ async function cacheDelPattern(pattern) {
 
 // Cache TTL constants (in seconds)
 const CACHE_TTL = {
-  TOTALS: 30,           // Zone totals - 30 seconds
-  TELEMETRY_LATEST: 10,  // Latest telemetry - 10 seconds
-  NRW_HISTORY: 300,      // NRW history - 5 minutes
-  NODES: 60,             // Node list - 1 minute
-  EDGES: 60,             // Edge list - 1 minute
-  ZONES: 120,            // Zone list - 2 minutes
-  SESSION: 3600,         // Session - 1 hour
+  TOTALS: 30,
+  NRW_HISTORY: 300,
+  NODES: 60,
+  EDGES: 60,
+  ZONES: 120,
 };
 
-// Cache key generators
 const CACHE_KEYS = {
   TOTALS: (zoneId) => `totals:${zoneId || 'all'}`,
-  TELEMETRY_LATEST: (nodeId) => `telemetry:latest:${nodeId}`,
   NRW_HISTORY: (zoneId, period) => `nrw:history:${zoneId || 'all'}:${period || 'all'}`,
   NODES: (zoneId) => `nodes:${zoneId || 'all'}`,
   EDGES: (zoneId) => `edges:${zoneId || 'all'}`,
@@ -129,7 +125,7 @@ async function disconnectRedis() {
   }
 }
 
-module.exports = {
+export {
   getRedisClient,
   cacheGet,
   cacheSet,

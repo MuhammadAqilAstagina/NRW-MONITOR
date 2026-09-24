@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import api from '../api/axios';
+import { useState, useEffect, useCallback } from "react";
+import api from "../api/axios";
 
 export function useZones() {
   const [zones, setZones] = useState([]);
@@ -9,12 +9,12 @@ export function useZones() {
   const loadZones = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await api.get('/zones');
+      const res = await api.get("/zones");
       setZones(res.data);
       setError(null);
     } catch (err) {
       setError(err.message);
-      console.error('Failed to load zones:', err);
+      console.error("Failed to load zones:", err);
     } finally {
       setLoading(false);
     }

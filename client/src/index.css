@@ -3,31 +3,46 @@
 @tailwind utilities;
 
 :root {
-  --bg-body: #FAFAFA;
-  --bg-sidebar: #F8F9FA;
+  --bg-body: #fafafa;
+  --bg-sidebar: #f8f9fa;
   --bg-card: #ffffff;
   --bg-input: #ffffff;
   --bg-hover: #f5f5f5;
-  --bg-selected: #E3F2FD;
+  --bg-selected: #e3f2fd;
   --bg-badge: #f0f0f0;
-  --bg-success: #E8F5E9;
-  --bg-error: #FFEBEE;
-  --bg-warning: #FFF9C4;
-  --border: #E0E0E0;
+  --bg-success: #e8f5e9;
+  --bg-error: #ffebee;
+  --bg-warning: #fff9c4;
+  --border: #e0e0e0;
   --border-light: #f0f0f0;
   --text-primary: #1a1a1a;
   --text-secondary: #555;
   --text-muted: #888;
   --text-faint: #aaa;
-  --color-accent: #1976D2;
-  --color-success: #2E7D32;
-  --color-error: #C62828;
-  --color-warning: #F57F17;
-  --color-purple: #7B1FA2;
-  --color-orange: #E65100;
-  --shadow-card: 0 2px 8px rgba(0,0,0,0.08);
-  --shadow-panel: 0 4px 24px rgba(0,0,0,0.18);
-  --shadow-modal: 0 8px 30px rgba(0,0,0,0.2);
+  --color-accent: #1976d2;
+  --color-success: #2e7d32;
+  --color-error: #c62828;
+  --color-warning: #f57f17;
+  --color-purple: #7b1fa2;
+  --color-orange: #e65100;
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.08);
+  --shadow-panel: 0 4px 24px rgba(0, 0, 0, 0.18);
+  --shadow-modal: 0 8px 30px rgba(0, 0, 0, 0.2);
+  --color-success-bg: #dcfce7;
+  --color-success-text: #16a34a;
+  --color-success-border: #bbf7d0;
+  --color-error-bg: #fee2e2;
+  --color-error-text: #dc2626;
+  --color-error-border: #fecaca;
+  --color-warning-bg: #fef9c3;
+  --color-warning-text: #ca8a04;
+  --color-warning-border: #fde68a;
+  --color-info-bg: #dbeafe;
+  --color-info-text: #2563eb;
+  --color-info-border: #bfdbfe;
+  --color-idle-bg: #f3f4f6;
+  --color-idle-text: #6b7280;
+  --color-idle-border: #d1d5db;
 }
 
 [data-theme="dark"] {
@@ -53,37 +68,75 @@
   --color-warning: #ffc107;
   --color-purple: #ce93d8;
   --color-orange: #ffb74d;
-  --shadow-card: 0 2px 8px rgba(0,0,0,0.3);
-  --shadow-panel: 0 4px 24px rgba(0,0,0,0.4);
-  --shadow-modal: 0 8px 30px rgba(0,0,0,0.5);
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-panel: 0 4px 24px rgba(0, 0, 0, 0.4);
+  --shadow-modal: 0 8px 30px rgba(0, 0, 0, 0.5);
+  --color-success-bg: #14532d;
+  --color-success-text: #4ade80;
+  --color-success-border: #166534;
+  --color-error-bg: #7f1d1d;
+  --color-error-text: #fca5a5;
+  --color-error-border: #991b1b;
+  --color-warning-bg: #713f12;
+  --color-warning-text: #fde047;
+  --color-warning-border: #854d0e;
+  --color-info-bg: #1e3a5f;
+  --color-info-text: #93c5fd;
+  --color-info-border: #1e40af;
+  --color-idle-bg: #1f2937;
+  --color-idle-text: #9ca3af;
+  --color-idle-border: #374151;
 }
 
 @layer base {
-  * { @apply box-border; }
+  * {
+    @apply box-border;
+  }
   body {
     @apply font-sans antialiased;
     background: var(--bg-body);
     color: var(--text-primary);
-    transition: background 0.2s, color 0.2s;
+    transition:
+      background 0.2s,
+      color 0.2s;
   }
-  #root { @apply w-full h-screen; }
+  #root {
+    @apply w-full h-screen;
+  }
 }
 
 /* React Flow edge hover & select — blue accent */
-.react-flow__edge .react-flow__edge-path { transition: stroke 0.15s, stroke-width 0.15s; cursor: pointer; }
+.react-flow__edge .react-flow__edge-path {
+  transition:
+    stroke 0.15s,
+    stroke-width 0.15s;
+  cursor: pointer;
+}
 .react-flow__edge:hover .react-flow__edge-path,
 .react-flow__edge.selected .react-flow__edge-path {
   stroke: var(--color-accent) !important;
   stroke-width: 3 !important;
 }
 .react-flow__edge:hover .react-flow__edge-text,
-.react-flow__edge.selected .react-flow__edge-text { fill: var(--color-accent); }
+.react-flow__edge.selected .react-flow__edge-text {
+  fill: var(--color-accent);
+}
 
 /* React Flow dark mode overrides */
-[data-theme="dark"] .react-flow__background { background: #0f1419; }
-[data-theme="dark"] .react-flow__controls button { background: #1e2a36; color: #e0e0e0; border-color: #2a3540; }
-[data-theme="dark"] .react-flow__minimap { background: #1a2028; }
-[data-theme="dark"] .react-flow__edge-path { stroke: #606060; }
+[data-theme="dark"] .react-flow__background {
+  background: #0f1419;
+}
+[data-theme="dark"] .react-flow__controls button {
+  background: #1e2a36;
+  color: #e0e0e0;
+  border-color: #2a3540;
+}
+[data-theme="dark"] .react-flow__minimap {
+  background: #1a2028;
+}
+[data-theme="dark"] .react-flow__edge-path {
+  stroke: #606060;
+}
 
 /* Reusable component classes */
 @layer components {
@@ -102,9 +155,15 @@
   .btn-ghost {
     @apply btn bg-transparent hover:bg-bg-hover text-text-secondary focus:ring-primary;
   }
-  .btn-sm { @apply px-3 py-1.5 text-xs; }
-  .btn-md { @apply px-4 py-2 text-sm; }
-  .btn-lg { @apply px-6 py-3 text-base; }
+  .btn-sm {
+    @apply px-3 py-1.5 text-xs;
+  }
+  .btn-md {
+    @apply px-4 py-2 text-sm;
+  }
+  .btn-lg {
+    @apply px-6 py-3 text-base;
+  }
 
   .input-base {
     @apply w-full px-3 py-2 border border-border rounded-md text-sm bg-bg-input text-text-primary outline-none transition-colors;
@@ -154,9 +213,41 @@
 }
 
 @keyframes slide-in {
-  from { transform: translateX(100%); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
 }
 .animate-slide-in {
   animation: slide-in 0.3s ease-out;
+}
+
+@keyframes pulse-offline {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Node status badge pulse */
+.react-flow__node [style*="pulse-offline"] {
+  animation: pulse-offline 2s infinite;
+}
+
+/* Lock overlay for locked nodes */
+.react-flow__node[style*="cursor: not-allowed"] {
+  opacity: 0.85;
+}
+
+/* Disabled button states */
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }

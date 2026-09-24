@@ -1,5 +1,5 @@
-const BaseRepository = require('./base.repository');
-const prisma = require('../lib/prisma');
+import BaseRepository from './base.repository.js';
+import prisma from '../lib/prisma.js';
 
 class NodeRepository extends BaseRepository {
   constructor() {
@@ -37,7 +37,6 @@ class NodeRepository extends BaseRepository {
         meterType: { select: { id: true, code: true, name: true, icon: true } },
         reading: { select: { produksi: true, distribusi: true, billed: true, pemakaian: true, debitAir: true } },
         zone: { select: { id: true, name: true, code: true } },
-        sensorDevices: { where: { isActive: true }, select: { id: true } },
         ...include,
       },
     });
@@ -51,30 +50,10 @@ class NodeRepository extends BaseRepository {
         meterType: { select: { id: true, code: true, name: true, icon: true } },
         reading: { select: { produksi: true, distribusi: true, billed: true, pemakaian: true, debitAir: true } },
         zone: { select: { id: true, name: true, code: true } },
-        sensorDevices: { where: { isActive: true }, select: { id: true, deviceId: true } },
         edgesFrom: { select: { id: true, label: true, capacity: true, toNodeId: true, toNode: { select: { id: true, name: true, nodeId: true } } } },
         edgesTo: { select: { id: true, label: true, capacity: true, fromNodeId: true, fromNode: { select: { id: true, name: true, nodeId: true } } } },
         ...include,
       },
-    });
-  }
-
-  async findLockedNodes() {
-    return this.findMany({
-      where: { is_locked: true },
-      include: { type: true, meterType: true, zone: true },
-    });
-  }
-
-  async updateLockStatus(id, locked, reason, actorId) {
-    const data = {
-      is_locked: locked,
-      overrideReason: reason || null,
-      overrideBy: actorId ? String(actorId) : null,
-      overrideAt: locked ? new Date() : null,
-    };
-    return this.update(id, data, {
-      include: { type: true, meterType: true, zone: true },
     });
   }
 
@@ -93,28 +72,9 @@ class NodeRepository extends BaseRepository {
     );
   }
 
-  async updateTelemetry(id, { flowRate, pressure, pumpStatus }) {
-    return this.update(id, {
-      currentFlowRate: flowRate,
-      currentPressure: pressure,
-      pumpStatus,
-      lastTelemetryAt: new Date(),
-    });
-  }
-
-  async updatePumpStatus(id, pumpStatus) {
-    return this.update(id, { pumpStatus });
-  }
-
   async updateScadaCode(id, scadaCode) {
     return this.update(id, { scadaCode: scadaCode || null });
   }
-
-  async findByScadaCode(scadaCode) {
-    return this.model.findFirst({
-      where: { scadaCode: String(scadaCode), deletedAt: null },
-    });
-  }
 }
 
-module.exports = new NodeRepository();
+export default new NodeRepository();

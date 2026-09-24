@@ -1,10 +1,11 @@
-const express = require('express');
+import express from 'express';
+import { apiResponse } from '../utils/formatters.js';
+import { reading as readingService } from '../services/index.js';
+import { requireRole, getActorId } from '../middleware/auth.js';
+import { handleError } from '../middleware/errorHandler.js';
+import { node as nodeRepository } from '../repositories/index.js';
+
 const router = express.Router();
-const { apiResponse } = require('../utils/formatters');
-const { reading: readingService } = require('../services');
-const { requireRole, getActorId } = require('../middleware/auth');
-const { handleError } = require('../middleware/errorHandler');
-const { node: nodeRepository } = require('../repositories');
 
 router.get('/:nodeId', async (req, res) => {
   try {
@@ -38,4 +39,4 @@ router.put('/:nodeId', requireRole('ADMIN'), async (req, res) => {
   }
 });
 
-module.exports = router;
+export default router;

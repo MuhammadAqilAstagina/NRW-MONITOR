@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { useSocketContext } from '../context/SocketContext';
+import { useEffect, useRef } from "react";
+import { useSocketContext } from "../context/SocketContext";
 
 export function useSocketEvent(event, handler) {
   const { on } = useSocketContext();

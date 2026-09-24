@@ -1,5 +1,16 @@
 ﻿import { useCallback, useEffect, useState, useRef, forwardRef, useImperativeHandle } from "react";
-import { ReactFlow, Controls, MiniMap, Background, useNodesState, useEdgesState, addEdge, BackgroundVariant, ReactFlowProvider, useReactFlow } from "@xyflow/react";
+import {
+  ReactFlow,
+  Controls,
+  MiniMap,
+  Background,
+  useNodesState,
+  useEdgesState,
+  addEdge,
+  BackgroundVariant,
+  ReactFlowProvider,
+  useReactFlow,
+} from "@xyflow/react";
 import Dagre from "@dagrejs/dagre";
 import "@xyflow/react/dist/style.css";
 import api from "../../api/axios";
@@ -9,9 +20,23 @@ import AnnotationNode from "./AnnotationNode";
 import CanvasToolbar from "./CanvasToolbar";
 import EdgeEditModal from "./EdgeEditModal";
 const nodeTypes = { nrwNode: NRWNode, annotationNode: AnnotationNode };
-const defaultEdgeOptions = { type: "smoothstep", style: { stroke: "#888", strokeWidth: 2 } };
+const defaultEdgeOptions = {
+  type: "smoothstep",
+  style: { stroke: "var(--text-muted)", strokeWidth: 2 },
+};
 
-function FlowDiagramInner({ activeZoneId, onNodeEdit, refreshKey, onDeleteSelected, selectedCount, telemetryMap, onDirtyChange, onNodesLoaded, onNodeRefresh, onNodeUnlock }, ref) {
+function FlowDiagramInner(
+  {
+    activeZoneId,
+    onNodeEdit,
+    refreshKey,
+    onDeleteSelected,
+    selectedCount,
+    onDirtyChange,
+    onNodesLoaded,
+  },
+  ref
+) {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
   const [editingEdge, setEditingEdge] = useState(null);
@@ -20,56 +45,13 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, refreshKey, onDeleteSelect
   const { fitView, getNodes, getEdges, zoomIn, zoomOut, zoomTo } = useReactFlow();
   const containerRef = useRef(null);
   const abortControllerRef = useRef(null);
-  const telemetryMapRef = useRef(telemetryMap);
   const loadDataPromiseRef = useRef(null);
+  const layoutAppliedRef = useRef(false);
   const { showToast } = useToast();
 
   useEffect(() => {
     loadData();
   }, [activeZoneId, refreshKey]);
-
-  useEffect(() => {
-    telemetryMapRef.current = telemetryMap;
-  }, [telemetryMap]);
-
-  useEffect(() => {
-    if (!telemetryMap || Object.keys(telemetryMap).length === 0) return;
-    const rawNodes = rawNodesRef.current;
-    if (!rawNodes.length) return;
-
-    setNodes((nds) =>
-      nds.map((n) => {
-        if (n.type !== 'nrwNode') return n;
-        const nodeRaw = n.data?.raw;
-        if (!nodeRaw) return n;
-        const t = telemetryMap[String(nodeRaw.nodeId)];
-        if (!t) return n;
-        return {
-          ...n,
-          data: {
-            ...n.data,
-            telemetry: { flowRate: t.flowRate, pressure: t.pressure, pumpStatus: t.pumpStatus },
-          },
-        };
-      })
-    );
-
-    setEdges((eds) =>
-      eds.map((e) => {
-        const srcNodeId = rawNodes.find((n) => String(n.id) === e.source)?.nodeId;
-        if (!srcNodeId) return e;
-        const t = telemetryMap[String(srcNodeId)];
-        if (!t) return e;
-        const isError = t.pumpStatus === 'ERROR';
-        const strokeColor = isError ? '#ef4444' : (e.style?.strokeDasharray ? '#1976D2' : '#888');
-        return {
-          ...e,
-          style: { ...e.style, stroke: strokeColor },
-          data: { ...e.data, flowRate: t.flowRate, pumpStatus: t.pumpStatus },
-        };
-      })
-    );
-  }, [telemetryMap]);
 
   function buildAdjacencyMaps(nodeMap, edgeList) {
     const upstreamMap = {};
@@ -81,87 +63,109 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, refreshKey, onDeleteSelect
       if (!downstreamMap[srcId]) downstreamMap[srcId] = [];
       const srcNode = nodeMap.get(srcId);
       const tgtNode = nodeMap.get(tgtId);
-      if (srcNode) upstreamMap[tgtId].push({ id: srcId, name: srcNode.name, edgeLabel: e.label, edgeCapacity: e.capacity });
-      if (tgtNode) downstreamMap[srcId].push({ id: tgtId, name: tgtNode.name, edgeLabel: e.label, edgeCapacity: e.capacity });
+      if (srcNode)
+        upstreamMap[tgtId].push({
+          id: srcId,
+          name: srcNode.name,
+          edgeLabel: e.label,
+          edgeCapacity: e.capacity,
+        });
+      if (tgtNode)
+        downstreamMap[srcId].push({
+          id: tgtId,
+          name: tgtNode.name,
+          edgeLabel: e.label,
+          edgeCapacity: e.capacity,
+        });
       if (e.direction === "two_way") {
         if (!upstreamMap[srcId]) upstreamMap[srcId] = [];
         if (!downstreamMap[tgtId]) downstreamMap[tgtId] = [];
-        if (tgtNode) upstreamMap[srcId].push({ id: tgtId, name: tgtNode.name, edgeLabel: e.label, edgeCapacity: e.capacity });
-        if (srcNode) downstreamMap[tgtId].push({ id: srcId, name: srcNode.name, edgeLabel: e.label, edgeCapacity: e.capacity });
+        if (tgtNode)
+          upstreamMap[srcId].push({
+            id: tgtId,
+            name: tgtNode.name,
+            edgeLabel: e.label,
+            edgeCapacity: e.capacity,
+          });
+        if (srcNode)
+          downstreamMap[tgtId].push({
+            id: srcId,
+            name: srcNode.name,
+            edgeLabel: e.label,
+            edgeCapacity: e.capacity,
+          });
       }
     }
     return { upstreamMap, downstreamMap };
   }
 
-  function formatEdgeData(edge, nodeMap, telemetryMap) {
+  function formatEdgeData(edge) {
     const isTwoWay = edge.direction === "two_way";
-    const srcNode = nodeMap.get(String(edge.fromNodeId));
-    const srcTelemetry = srcNode ? telemetryMap?.[String(srcNode.nodeId)] : null;
-    const flowRate = srcTelemetry?.flowRate || 0;
-    const isError = srcTelemetry?.pumpStatus === 'ERROR';
-    const edgeColor = isError ? '#ef4444' : (isTwoWay ? '#1976D2' : '#888');
-    
+    const edgeColor = isTwoWay ? "var(--color-accent)" : "var(--text-muted)";
+
     // Enhanced edge label with capacity and diameter info
-    let label = '';
+    let label = "";
     if (edge.capacity != null || edge.diameter != null || edge.label) {
       const parts = [];
       if (edge.capacity != null) parts.push(`${edge.capacity}`);
       if (edge.diameter != null) parts.push(`Ø${edge.diameter}"`);
       if (edge.label && !parts.includes(edge.label)) parts.push(edge.label);
-      if (isTwoWay) parts.push('2-arah');
-      label = parts.join(' ');
+      if (isTwoWay) parts.push("2-arah");
+      label = parts.join(" ");
     }
-    
+
     return {
       id: `edge-${edge.id}`,
       source: String(edge.fromNodeId),
       target: String(edge.toNodeId),
       type: "smoothstep",
-      data: { 
-        flowRate, 
-        pumpStatus: srcTelemetry?.pumpStatus || 'ON', 
+      data: {
         label: label || undefined,
         capacity: edge.capacity,
         diameter: edge.diameter,
         material: edge.material,
         length: edge.length,
       },
-      markerEnd: isTwoWay ? undefined : { type: "arrowclosed", width: 16, height: 16, color: edgeColor },
+      markerEnd: isTwoWay
+        ? undefined
+        : { type: "arrowclosed", width: 16, height: 16, color: "var(--text-muted)" },
       style: { stroke: edgeColor, strokeWidth: 2, strokeDasharray: isTwoWay ? "6 3" : undefined },
-      labelStyle: { fill: "#555", fontSize: 10, fontWeight: 600 },
-      labelBgStyle: { fill: "#fff", fillOpacity: 0.9 },
+      labelStyle: { fill: "var(--text-secondary)", fontSize: 10, fontWeight: 600 },
+      labelBgStyle: { fill: "var(--bg-card)", fillOpacity: 0.9 },
       labelBgPadding: [4, 2],
       labelBgBorderRadius: 4,
     };
   }
 
   const onNodeEditRef = useRef(onNodeEdit);
-  const onNodeRefreshRef = useRef(onNodeRefresh);
-  const onNodeUnlockRef = useRef(onNodeUnlock);
-  useEffect(() => { onNodeEditRef.current = onNodeEdit; }, [onNodeEdit]);
-  useEffect(() => { onNodeRefreshRef.current = onNodeRefresh; }, [onNodeRefresh]);
-  useEffect(() => { onNodeUnlockRef.current = onNodeUnlock; }, [onNodeUnlock]);
+  useEffect(() => {
+    onNodeEditRef.current = onNodeEdit;
+  }, [onNodeEdit]);
 
-  function formatNodeData(node, nodeTelemetry, upstreamMap, downstreamMap) {
+  function formatNodeData(node, upstreamMap, downstreamMap) {
     return {
       id: String(node.id),
       type: "nrwNode",
       position: { x: node.posX || 0, y: node.posY || 0 },
       data: {
-        id: node.id, name: node.name, color: node.type?.color || "#ccc",
-        sr: node.sr, flowMeter: node.flowMeter, scadaCode: node.scadaCode,
-        location: node.location, description: node.description, zoneId: node.zoneId,
-        currentFlowRate: node.currentFlowRate || 0, currentPressure: node.currentPressure || 0,
-        pumpStatus: node.pumpStatus || "OFF", raw: node,
+        id: node.id,
+        name: node.name,
+        color: node.type?.color || "#ccc",
+        sr: node.sr,
+        maxFlowMeter: node.maxFlowMeter,
+        scadaCode: node.scadaCode,
+        location: node.location,
+        description: node.description,
+        zoneId: node.zoneId,
+        currentFlowRate: node.currentFlowRate || 0,
+        currentPressure: node.currentPressure || 0,
+        raw: node,
         upstream: upstreamMap[String(node.id)] || [],
         downstream: downstreamMap[String(node.id)] || [],
-        telemetry: nodeTelemetry,
         onClick: () => {},
         onEdit: () => onNodeEditRef.current?.(node),
-        onRefresh: () => onNodeRefreshRef.current?.(node),
-        onUnlock: () => onNodeUnlockRef.current?.(node),
         onUpdateScadaCode: handleUpdateScadaCode,
-        showDetail: onNodeEditRef.current ? 'full' : 'mini',
+        showDetail: onNodeEditRef.current ? "full" : "mini",
       },
     };
   }
@@ -176,6 +180,10 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, refreshKey, onDeleteSelect
   }
 
   async function loadData() {
+    if (layoutAppliedRef.current) {
+      layoutAppliedRef.current = false;
+      return;
+    }
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
@@ -188,7 +196,9 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, refreshKey, onDeleteSelect
         const [nodesRes, edgesRes, annotRes] = await Promise.all([
           api.get(activeZoneId ? `/nodes?zoneId=${activeZoneId}` : "/nodes", { signal }),
           api.get(activeZoneId ? `/edges?zoneId=${activeZoneId}` : "/edges", { signal }),
-          api.get(activeZoneId ? `/annotations?zoneId=${activeZoneId}` : "/annotations", { signal }),
+          api.get(activeZoneId ? `/annotations?zoneId=${activeZoneId}` : "/annotations", {
+            signal,
+          }),
         ]);
         if (signal.aborted) return;
         const nodesData = nodesRes.data;
@@ -197,19 +207,29 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, refreshKey, onDeleteSelect
         const visibleNodeIds = new Set(nodesData.map((n) => String(n.id)));
         const nodeMap = new Map(nodesData.map((n) => [String(n.id), n]));
         const { upstreamMap, downstreamMap } = buildAdjacencyMaps(nodeMap, edgesData);
-        const formattedNodes = nodesData.map((node) => formatNodeData(node, telemetryMapRef.current?.[String(node.nodeId)] || null, upstreamMap, downstreamMap));
+        const formattedNodes = nodesData.map((node) =>
+          formatNodeData(node, upstreamMap, downstreamMap)
+        );
         const formattedAnnotations = formatAnnotations(annotData);
         const formattedEdges = edgesData
-          .filter((e) => visibleNodeIds.has(String(e.fromNodeId)) && visibleNodeIds.has(String(e.toNodeId)))
-          .map((edge) => formatEdgeData(edge, nodeMap, telemetryMapRef.current));
+          .filter(
+            (e) =>
+              visibleNodeIds.has(String(e.fromNodeId)) && visibleNodeIds.has(String(e.toNodeId))
+          )
+          .map((edge) => formatEdgeData(edge));
         setNodes([...formattedNodes, ...formattedAnnotations]);
         setEdges(formattedEdges);
         rawEdgesRef.current = edgesData;
         rawNodesRef.current = nodesData;
         onNodesLoaded?.(nodesData);
-        await new Promise((r) => requestAnimationFrame(() => { fitView({ padding: 0.2, duration: 200 }); r(); }));
+        await new Promise((r) =>
+          requestAnimationFrame(() => {
+            fitView({ padding: 0.2, duration: 200 });
+            r();
+          })
+        );
       } catch (error) {
-        if (error?.name !== 'CanceledError' && error?.code !== 'ERR_CANCELED') {
+        if (error?.name !== "CanceledError" && error?.code !== "ERR_CANCELED") {
           console.error("Failed to load diagram data:", error);
         }
       }
@@ -222,7 +242,10 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, refreshKey, onDeleteSelect
   const onConnect = useCallback(
     async (params) => {
       try {
-        const res = await api.post("/edges", { fromNodeId: Number.parseInt(params.source, 10), toNodeId: Number.parseInt(params.target, 10) });
+        const res = await api.post("/edges", {
+          fromNodeId: Number.parseInt(params.source, 10),
+          toNodeId: Number.parseInt(params.target, 10),
+        });
         const rawEdge = res.data;
         const isTwoWay = rawEdge.direction === "two_way";
         const newEdge = {
@@ -266,29 +289,38 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, refreshKey, onDeleteSelect
     [setEdges]
   );
 
-  const onNodeDragStop = useCallback(async (_, node) => {
-    onDirtyChange?.('saving');
-    if (node.type === "annotationNode") {
-      const match = node.id.match(/^ann-(\d+)$/);
-      if (match) {
-        try {
-          await api.put(`/annotations/${match[1]}`, { posX: node.position.x, posY: node.position.y });
-          onDirtyChange?.('saved');
-        } catch (e) {
-          console.error(e);
-          onDirtyChange?.('dirty');
+  const onNodeDragStop = useCallback(
+    async (_, node) => {
+      onDirtyChange?.("saving");
+      if (node.type === "annotationNode") {
+        const match = node.id.match(/^ann-(\d+)$/);
+        if (match) {
+          try {
+            await api.put(`/annotations/${match[1]}`, {
+              posX: node.position.x,
+              posY: node.position.y,
+            });
+            onDirtyChange?.("saved");
+          } catch (e) {
+            console.error(e);
+            onDirtyChange?.("dirty");
+          }
         }
+        return;
       }
-      return;
-    }
-    try {
-      await api.put(`/nodes/${node.id}/position`, { posX: node.position.x, posY: node.position.y });
-      onDirtyChange?.('saved');
-    } catch (e) {
-      console.error(e);
-      onDirtyChange?.('dirty');
-    }
-  }, [onDirtyChange]);
+      try {
+        await api.put(`/nodes/${node.id}/position`, {
+          posX: node.position.x,
+          posY: node.position.y,
+        });
+        onDirtyChange?.("saved");
+      } catch (e) {
+        console.error(e);
+        onDirtyChange?.("dirty");
+      }
+    },
+    [onDirtyChange]
+  );
 
   const onEdgeClick = useCallback((_, edge) => {
     const match = edge.id.match(/^edge-(\d+)$/);
@@ -300,10 +332,10 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, refreshKey, onDeleteSelect
 
   const getLayoutedElements = useCallback((nodes, edges, direction = "TB") => {
     const g = new Dagre.graphlib.Graph().setDefaultEdgeLabel(() => ({}));
-    g.setGraph({ rankdir: direction, nodesep: 80, ranksep: 100 });
+    g.setGraph({ rankdir: direction, nodesep: 70, ranksep: 100 });
 
     const nodeWidth = 180;
-    const nodeHeight = 80;
+    const nodeHeight = 90;
 
     nodes.forEach((node) => {
       g.setNode(node.id, { width: nodeWidth, height: nodeHeight });
@@ -336,7 +368,11 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, refreshKey, onDeleteSelect
         const currentEdges = getEdges();
         const nonAnnotationNodes = currentNodes.filter((n) => n.type === "nrwNode");
 
-        const { nodes: layoutedNodes } = getLayoutedElements(nonAnnotationNodes, currentEdges, direction);
+        const { nodes: layoutedNodes } = getLayoutedElements(
+          nonAnnotationNodes,
+          currentEdges,
+          direction
+        );
 
         const layoutedMap = new Map(layoutedNodes.map((ln) => [ln.id, ln]));
         const updatedNodes = currentNodes.map((n) => {
@@ -352,7 +388,8 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, refreshKey, onDeleteSelect
           .filter((n) => n.data?.raw?.id)
           .map((n) => ({ id: n.data.raw.id, posX: n.position.x, posY: n.position.y }));
         if (batchPositions.length > 0) {
-          api.put('/nodes/positions/batch', { positions: batchPositions }).catch(console.error);
+          layoutAppliedRef.current = true;
+          api.put("/nodes/positions/batch", { positions: batchPositions }).catch(console.error);
         }
       } catch (err) {
         console.error("Auto-layout failed:", err);
@@ -361,18 +398,53 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, refreshKey, onDeleteSelect
     [getNodes, getEdges, setNodes, getLayoutedElements, fitView]
   );
 
-  useImperativeHandle(ref, () => ({
-    fitView: (opts) => fitView(opts),
-    zoomTo: (zoom) => zoomTo(zoom),
-    getNodes: () => getNodes(),
-    runAutoLayout: (dir) => runAutoLayout(dir),
-    waitForLoad: () => loadDataPromiseRef.current ?? Promise.resolve(),
-  }), [fitView, zoomTo, getNodes, runAutoLayout]);
+  const updateNodeStatus = useCallback(
+    (nodeId, status, isLocked, currentFlowRate, lastDataAt, retryEndTime) => {
+      setNodes((nds) =>
+        nds.map((n) => {
+          if (n.data.raw?.nodeId !== nodeId) return n;
+          const newRaw = {
+            ...n.data.raw,
+            status,
+            isLocked,
+            currentFlowRate,
+            lastDataAt,
+            retryEndTime,
+          };
+          return { ...n, data: { ...n.data, raw: newRaw } };
+        })
+      );
+      rawNodesRef.current = rawNodesRef.current.map((rn) =>
+        rn.nodeId === nodeId ? { ...rn, status, isLocked, currentFlowRate, lastDataAt } : rn
+      );
+    },
+    [setNodes]
+  );
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      fitView: (opts) => fitView(opts),
+      zoomTo: (zoom) => zoomTo(zoom),
+      getNodes: () => getNodes(),
+      runAutoLayout: (dir) => runAutoLayout(dir),
+      waitForLoad: () => loadDataPromiseRef.current ?? Promise.resolve(),
+      updateNodeStatus: (nodeId, status, isLocked, currentFlowRate, lastDataAt, retryEndTime) =>
+        updateNodeStatus(nodeId, status, isLocked, currentFlowRate, lastDataAt, retryEndTime),
+      loadData: () => loadData(),
+    }),
+    [fitView, zoomTo, getNodes, runAutoLayout, updateNodeStatus]
+  );
 
   useEffect(() => {
     const handler = (e) => {
       if (e.key !== "Delete" && e.key !== "Backspace") return;
-      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.isContentEditable) return;
+      if (
+        e.target.tagName === "INPUT" ||
+        e.target.tagName === "TEXTAREA" ||
+        e.target.isContentEditable
+      )
+        return;
       const selected = getNodes().filter((n) => n.selected);
       if (selected.length === 0) return;
       e.preventDefault();
@@ -383,10 +455,15 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, refreshKey, onDeleteSelect
       selected.forEach((n) => {
         if (n.type === "annotationNode") {
           const m = n.id.match(/^ann-(\d+)$/);
-          if (m) api.delete(`/annotations/${m[1]}`).catch((err) => showToast("Gagal hapus anotasi: " + err.message, "error"));
+          if (m)
+            api
+              .delete(`/annotations/${m[1]}`)
+              .catch((err) => showToast("Gagal hapus anotasi: " + err.message, "error"));
           setNodes((nds) => nds.filter((x) => x.id !== n.id));
         } else if (n.type === "nrwNode") {
-          api.delete(`/nodes/${n.id}`).catch((err) => showToast("Gagal hapus node: " + err.message, "error"));
+          api
+            .delete(`/nodes/${n.id}`)
+            .catch((err) => showToast("Gagal hapus node: " + err.message, "error"));
           setNodes((nds) => nds.filter((x) => x.id !== n.id));
           setEdges((eds) => eds.filter((e) => e.source !== n.id && e.target !== n.id));
         }
@@ -398,22 +475,31 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, refreshKey, onDeleteSelect
 
   const handleUpdateScadaCode = useCallback(
     (nodeId, scadaCode) => {
-      setNodes((nds) => nds.map((n) => (String(n.id) === String(nodeId) ? { ...n, data: { ...n.data, scadaCode, raw: { ...n.data.raw, scadaCode } } } : n)));
+      setNodes((nds) =>
+        nds.map((n) =>
+          String(n.id) === String(nodeId)
+            ? { ...n, data: { ...n.data, scadaCode, raw: { ...n.data.raw, scadaCode } } }
+            : n
+        )
+      );
     },
     [setNodes]
   );
 
   return (
-    <div ref={containerRef} style={{ width: "100%", height: "100vh", position: "relative", cursor: "default" }}>
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          onNodeDragStop={onNodeDragStop}
-          nodeTypes={nodeTypes}
-          defaultEdgeOptions={defaultEdgeOptions}
+    <div
+      ref={containerRef}
+      style={{ width: "100%", height: "100vh", position: "relative", cursor: "default" }}
+    >
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={onConnect}
+        onNodeDragStop={onNodeDragStop}
+        nodeTypes={nodeTypes}
+        defaultEdgeOptions={defaultEdgeOptions}
         onPaneClick={() => {}}
         onEdgeClick={onEdgeClick}
         nodesDraggable={true}
@@ -424,7 +510,19 @@ function FlowDiagramInner({ activeZoneId, onNodeEdit, refreshKey, onDeleteSelect
         <Background variant={BackgroundVariant.Dots} gap={16} size={1} />
       </ReactFlow>
 
-      <CanvasToolbar fitView={fitView} zoomIn={zoomIn} zoomOut={zoomOut} onDeleteSelected={onDeleteSelected} selectedCount={selectedCount} nodes={nodes} edges={edges} runAutoLayout={runAutoLayout} activeZoneId={activeZoneId} getNodes={getNodes} getEdges={() => edges} />
+      <CanvasToolbar
+        fitView={fitView}
+        zoomIn={zoomIn}
+        zoomOut={zoomOut}
+        onDeleteSelected={onDeleteSelected}
+        selectedCount={selectedCount}
+        nodes={nodes}
+        edges={edges}
+        runAutoLayout={runAutoLayout}
+        activeZoneId={activeZoneId}
+        getNodes={getNodes}
+        getEdges={() => edges}
+      />
 
       {editingEdge && (
         <EdgeEditModal

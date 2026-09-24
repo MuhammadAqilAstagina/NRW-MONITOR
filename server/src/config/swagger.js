@@ -1,5 +1,5 @@
-const swaggerJsdoc = require('swagger-jsdoc');
-const swaggerUi = require('swagger-ui-express');
+import swaggerJsdoc from 'swagger-jsdoc';
+import swaggerUi from 'swagger-ui-express';
 
 const options = {
   definition: {
@@ -46,23 +46,16 @@ const options = {
             location: { type: 'string', nullable: true },
             description: { type: 'string', nullable: true },
             sr: { type: 'number', nullable: true },
-            flowMeter: { type: 'number', nullable: true },
+            maxFlowMeter: { type: 'number', nullable: true },
             scadaCode: { type: 'string', nullable: true },
-            dataMode: { type: 'string', enum: ['AUTO', 'MANUAL', 'HYBRID'] },
-            thresholdMin: { type: 'number', nullable: true },
-            thresholdMax: { type: 'number', nullable: true },
-            overrideValue: { type: 'number', nullable: true },
-            overrideReason: { type: 'string', nullable: true },
-            overrideBy: { type: 'string', nullable: true },
-            overrideAt: { type: 'string', format: 'date-time', nullable: true },
-            is_locked: { type: 'boolean' },
             isActive: { type: 'boolean' },
+            status: { type: 'string', enum: ['ONLINE', 'OFFLINE', 'ERROR'] },
+            isLocked: { type: 'boolean' },
+            lastDataAt: { type: 'string', format: 'date-time', nullable: true },
             posX: { type: 'number', nullable: true },
             posY: { type: 'number', nullable: true },
             currentFlowRate: { type: 'number' },
             currentPressure: { type: 'number' },
-            pumpStatus: { type: 'string' },
-            lastTelemetryAt: { type: 'string', format: 'date-time', nullable: true },
             createdAt: { type: 'string', format: 'date-time' },
             updatedAt: { type: 'string', format: 'date-time' },
             deletedAt: { type: 'string', format: 'date-time', nullable: true },
@@ -115,60 +108,7 @@ const options = {
             source: { type: 'string' },
             operatorId: { type: 'string', nullable: true },
             operatorName: { type: 'string', nullable: true },
-            verifiedAt: { type: 'string', format: 'date-time', nullable: true },
-            verifiedBy: { type: 'string', nullable: true },
             notes: { type: 'string', nullable: true },
-            createdAt: { type: 'string', format: 'date-time' },
-            updatedAt: { type: 'string', format: 'date-time' },
-          },
-        },
-        TelemetryLog: {
-          type: 'object',
-          properties: {
-            id: { type: 'integer' },
-            nodeId: { type: 'integer' },
-            sensorDeviceId: { type: 'integer', nullable: true },
-            flowRate: { type: 'number', nullable: true },
-            pressure: { type: 'number', nullable: true },
-            temperature: { type: 'number', nullable: true },
-            batteryLevel: { type: 'number', nullable: true },
-            signalStrength: { type: 'integer', nullable: true },
-            quality: { type: 'string' },
-            pumpStatus: { type: 'string' },
-            valvePosition: { type: 'number', nullable: true },
-            source: { type: 'string' },
-            recordedAt: { type: 'string', format: 'date-time' },
-          },
-        },
-        TelemetryAggregate: {
-          type: 'object',
-          properties: {
-            id: { type: 'integer' },
-            nodeId: { type: 'integer' },
-            period: { type: 'string', enum: ['HOURLY', 'DAILY'] },
-            periodStart: { type: 'string', format: 'date-time' },
-            periodEnd: { type: 'string', format: 'date-time' },
-            avgFlowRate: { type: 'number', nullable: true },
-            minFlowRate: { type: 'number', nullable: true },
-            maxFlowRate: { type: 'number', nullable: true },
-            avgPressure: { type: 'number', nullable: true },
-            minPressure: { type: 'number', nullable: true },
-            maxPressure: { type: 'number', nullable: true },
-            totalVolume: { type: 'number', nullable: true },
-            uptimePct: { type: 'number', nullable: true },
-            sampleCount: { type: 'integer' },
-            createdAt: { type: 'string', format: 'date-time' },
-          },
-        },
-        User: {
-          type: 'object',
-          properties: {
-            id: { type: 'integer' },
-            email: { type: 'string', format: 'email' },
-            name: { type: 'string' },
-            role: { type: 'string', enum: ['ADMIN'] },
-            isActive: { type: 'boolean' },
-            lastLoginAt: { type: 'string', format: 'date-time', nullable: true },
             createdAt: { type: 'string', format: 'date-time' },
             updatedAt: { type: 'string', format: 'date-time' },
           },
@@ -230,9 +170,9 @@ const options = {
         },
         AuthLogin: {
           type: 'object',
-          required: ['email', 'password'],
+          required: ['username', 'password'],
           properties: {
-            email: { type: 'string', format: 'email' },
+            username: { type: 'string' },
             password: { type: 'string', format: 'password' },
           },
         },
@@ -270,4 +210,4 @@ const options = {
 
 const swaggerSpec = swaggerJsdoc(options);
 
-module.exports = { swaggerSpec, swaggerUi };
+export { swaggerSpec, swaggerUi };

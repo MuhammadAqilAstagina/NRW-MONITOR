@@ -9,7 +9,7 @@ export default function CanvasToolbar({ fitView, runAutoLayout, getNodes, getEdg
   const handleDownloadPNG = useCallback(async () => {
     if (exporting) return;
     setExporting(true);
-    
+
     try {
       const flowEl = document.querySelector(".react-flow");
       if (!flowEl) {
@@ -20,16 +20,19 @@ export default function CanvasToolbar({ fitView, runAutoLayout, getNodes, getEdg
       // Get all nodes bounds for full capture
       const nodes = getNodes ? getNodes() : [];
       const edges = getEdges ? getEdges() : [];
-      
+
       if (nodes.length === 0) {
         setExporting(false);
         return;
       }
 
       // Calculate bounds of all nodes
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      let minX = Infinity,
+        minY = Infinity,
+        maxX = -Infinity,
+        maxY = -Infinity;
       nodes.forEach((node) => {
-        if (node.type === 'annotationNode') {
+        if (node.type === "annotationNode") {
           const data = node.data || {};
           minX = Math.min(minX, (node.position?.x || 0) - 100);
           minY = Math.min(minY, (node.position?.y || 0) - 50);
@@ -56,7 +59,7 @@ export default function CanvasToolbar({ fitView, runAutoLayout, getNodes, getEdg
       // Expand to full bounds
       flowEl.style.width = `${width}px`;
       flowEl.style.height = `${height}px`;
-      flowEl.style.overflow = 'visible';
+      flowEl.style.overflow = "visible";
       flowEl.style.transform = `translate(${-minX + padding}px, ${-minY + padding}px)`;
 
       try {
@@ -64,7 +67,8 @@ export default function CanvasToolbar({ fitView, runAutoLayout, getNodes, getEdg
         await new Promise((r) => setTimeout(r, 100));
 
         const dataUrl = await toPng(flowEl, {
-          backgroundColor: document.documentElement.dataset.theme === 'dark' ? '#1a1a1a' : '#FAFAFA',
+          backgroundColor:
+            document.documentElement.dataset.theme === "dark" ? "#1a1a1a" : "#FAFAFA",
           quality: 1.0,
           pixelRatio: 2,
           width,
@@ -98,29 +102,44 @@ export default function CanvasToolbar({ fitView, runAutoLayout, getNodes, getEdg
 
   const handleLayoutVertical = useCallback(() => {
     setLayoutDirection("TB");
-    runAutoLayout("TB");
+    runAutoLayout("LR");
   }, [runAutoLayout]);
 
   const handleLayoutHorizontal = useCallback(() => {
     setLayoutDirection("LR");
-    runAutoLayout("LR");
+    runAutoLayout("TB");
   }, [runAutoLayout]);
 
   return (
-    <div className="absolute bottom-5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 px-3 py-1.5 bg-bg-card rounded-xl shadow-panel border border-border" data-export-hide>
-      <Button variant="secondary" size="sm" onClick={handleLayoutVertical} title="Vertical Layout (Top-Bottom)" className={layoutDirection === "TB" ? "ring-2 ring-blue-500" : ""}>
+    <div
+      className="absolute bottom-5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 px-3 py-1.5 bg-bg-card rounded-xl shadow-panel border border-border"
+      data-export-hide
+    >
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={handleLayoutVertical}
+        title="Vertical Layout (Top-Bottom)"
+        className={layoutDirection === "TB" ? "ring-2 ring-blue-500" : ""}
+      >
         {"\u2B07\uFE0F"} Vertical
       </Button>
-      <Button variant="secondary" size="sm" onClick={handleLayoutHorizontal} title="Horizontal Layout (Left-Right)" className={layoutDirection === "LR" ? "ring-2 ring-blue-500" : ""}>
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={handleLayoutHorizontal}
+        title="Horizontal Layout (Left-Right)"
+        className={layoutDirection === "LR" ? "ring-2 ring-blue-500" : ""}
+      >
         {"\u27A1\uFE0F"} Horizontal
       </Button>
 
       <div className="w-px h-4 bg-border mx-0.5" />
 
-      <Button 
-        variant="secondary" 
-        size="sm" 
-        onClick={handleDownloadPNG} 
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={handleDownloadPNG}
         title="Download Full Diagram PNG"
         disabled={exporting}
       >

@@ -1,9 +1,10 @@
-const express = require('express');
+import express from 'express';
+import { apiResponse } from '../utils/formatters.js';
+import { nodeType as nodeTypeService } from '../services/index.js';
+import { requireRole } from '../middleware/auth.js';
+import { handleError } from '../middleware/errorHandler.js';
+
 const router = express.Router();
-const { apiResponse } = require('../utils/formatters');
-const { nodeType: nodeTypeService } = require('../services');
-const { requireRole } = require('../middleware/auth');
-const { handleError } = require('../middleware/errorHandler');
 
 router.get('/', async (req, res) => {
   try {
@@ -41,4 +42,4 @@ router.delete('/:id', requireRole('ADMIN'), async (req, res) => {
   }
 });
 
-module.exports = router;
+export default router;

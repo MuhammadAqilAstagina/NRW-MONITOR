@@ -1,6 +1,6 @@
-const prisma = require('../lib/prisma');
-const { safeFloat } = require('../utils/formatters');
-const { NotFoundError, ValidationError } = require('../utils/errors');
+import prisma from '../lib/prisma.js';
+import { safeFloat } from '../utils/formatters.js';
+import { NotFoundError } from '../utils/errors.js';
 
 async function getAnnotations(zoneId) {
   const where = zoneId ? { zoneId: Number(zoneId) } : {};
@@ -44,4 +44,4 @@ async function deleteAnnotation(id) {
   return { message: 'Annotation deleted' };
 }
 
-module.exports = { getAnnotations, createAnnotation, updateAnnotation, deleteAnnotation };
+export { getAnnotations, createAnnotation, updateAnnotation, deleteAnnotation };

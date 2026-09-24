@@ -1,10 +1,13 @@
-import { memo } from 'react';
+import { memo } from "react";
 
 function AnnotationNode({ data, selected }) {
-  const { width = 200, height = 100, color = '#FFE082', onClick } = data;
+  const { width = 200, height = 100, color = "#FFE082", onClick } = data;
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick?.(); }
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onClick?.();
+    }
   };
 
   return (
@@ -16,15 +19,15 @@ function AnnotationNode({ data, selected }) {
         width,
         height,
         background: `${color}40`,
-        border: `2px ${selected ? 'solid #111' : 'dashed #999'}`,
+        border: `2px ${selected ? "solid var(--text-primary)" : "dashed var(--text-muted)"}`,
         borderRadius: 6,
-        cursor: 'default',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
+        cursor: "default",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
         fontSize: 10,
-        color: '#666',
-        transition: 'border-color 0.2s',
+        color: "var(--text-secondary)",
+        transition: "border-color 0.2s",
       }}
     >
       Anotasi

@@ -1,10 +1,30 @@
-import { useEffect } from 'react';
+import { useEffect } from "react";
 
 const TOAST_STYLES = {
-  success: { bg: 'bg-green-50 border-green-200', text: 'text-green-800', icon: '✓' },
-  error: { bg: 'bg-red-50 border-red-200', text: 'text-red-800', icon: '✕' },
-  warning: { bg: 'bg-yellow-50 border-yellow-200', text: 'text-yellow-800', icon: '⚠' },
-  info: { bg: 'bg-blue-50 border-blue-200', text: 'text-blue-800', icon: 'ℹ' },
+  success: {
+    bg: "border-[var(--color-success-border)]",
+    text: "text-[var(--color-success-text)]",
+    bgFill: "var(--color-success-bg)",
+    icon: "✓",
+  },
+  error: {
+    bg: "border-[var(--color-error-border)]",
+    text: "text-[var(--color-error-text)]",
+    bgFill: "var(--color-error-bg)",
+    icon: "✕",
+  },
+  warning: {
+    bg: "border-[var(--color-warning-border)]",
+    text: "text-[var(--color-warning-text)]",
+    bgFill: "var(--color-warning-bg)",
+    icon: "⚠",
+  },
+  info: {
+    bg: "border-[var(--color-info-border)]",
+    text: "text-[var(--color-info-text)]",
+    bgFill: "var(--color-info-bg)",
+    icon: "ℹ",
+  },
 };
 
 function ToastItem({ toast, onRemove }) {
@@ -18,6 +38,7 @@ function ToastItem({ toast, onRemove }) {
   return (
     <div
       className={`flex items-center gap-2 px-4 py-3 rounded-lg border shadow-lg ${style.bg} ${style.text} text-sm animate-slide-in`}
+      style={{ background: style.bgFill }}
       role="alert"
     >
       <span className="text-base font-bold">{style.icon}</span>

@@ -1,13 +1,35 @@
-import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
+import {
+  ResponsiveContainer,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+} from "recharts";
 
-const COLORS = ['#1976D2', '#388E3C', '#F57C00', '#D32F2F', '#7B1FA2', '#00796B'];
+const COLORS = ["#1976D2", "#388E3C", "#F57C00", "#D32F2F", "#7B1FA2", "#00796B"];
 
-export default function TrendLineChart({ data, series, xKey = 'periodStart', height = 300, title, formatXAxis, formatTooltip }) {
+export default function TrendLineChart({
+  data,
+  series,
+  xKey = "periodStart",
+  height = 300,
+  title,
+  formatXAxis,
+  formatTooltip,
+}) {
   if (!data || data.length === 0) {
     return (
       <div className="card p-4">
         {title && <h3 className="text-sm font-semibold text-text-primary mb-3">{title}</h3>}
-        <div className="flex items-center justify-center text-text-muted text-sm" style={{ height }}>No data available</div>
+        <div
+          className="flex items-center justify-center text-text-muted text-sm"
+          style={{ height }}
+        >
+          No data available
+        </div>
       </div>
     );
   }
@@ -20,12 +42,17 @@ export default function TrendLineChart({ data, series, xKey = 'periodStart', hei
           <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
           <XAxis
             dataKey={xKey}
-            tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+            tick={{ fontSize: 11, fill: "var(--text-muted)" }}
             tickFormatter={formatXAxis}
           />
-          <YAxis tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
+          <YAxis tick={{ fontSize: 11, fill: "var(--text-muted)" }} />
           <Tooltip
-            contentStyle={{ background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 8, fontSize: 12 }}
+            contentStyle={{
+              background: "var(--bg-card)",
+              border: "1px solid var(--border)",
+              borderRadius: 8,
+              fontSize: 12,
+            }}
             formatter={formatTooltip}
           />
           <Legend wrapperStyle={{ fontSize: 11 }} />

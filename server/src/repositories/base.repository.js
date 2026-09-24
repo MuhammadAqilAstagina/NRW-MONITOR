@@ -1,4 +1,4 @@
-const prisma = require('../lib/prisma');
+import prisma from '../lib/prisma.js';
 
 class BaseRepository {
   constructor(modelName) {
@@ -9,11 +9,12 @@ class BaseRepository {
   }
 
   async findMany(options = {}) {
-    const { where = {}, include, orderBy, take, skip, cursor } = options;
+    const { where = {}, include, select, orderBy, take, skip, cursor } = options;
     const defaultWhere = { deletedAt: null };
     return this.model.findMany({
       where: { ...defaultWhere, ...where },
       include,
+      select,
       orderBy,
       take,
       skip,
@@ -73,12 +74,6 @@ class BaseRepository {
     });
   }
 
-  async hardDelete(id) {
-    return this.model.delete({
-      where: { id: Number(id) },
-    });
-  }
-
   async count(options = {}) {
     const { where = {} } = options;
     const defaultWhere = { deletedAt: null };
@@ -87,17 +82,9 @@ class BaseRepository {
     });
   }
 
-  async exists(id) {
-    const record = await this.model.findFirst({
-      where: { id: Number(id), deletedAt: null },
-      select: { id: true },
-    });
-    return !!record;
-  }
-
   async transaction(callback) {
     return prisma.$transaction(callback);
   }
 }
 
-module.exports = BaseRepository;
+export default BaseRepository;

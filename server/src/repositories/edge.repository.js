@@ -1,4 +1,4 @@
-const BaseRepository = require('./base.repository');
+import BaseRepository from './base.repository.js';
 
 class EdgeRepository extends BaseRepository {
   constructor() {
@@ -37,4 +37,4 @@ class EdgeRepository extends BaseRepository {
   }
 }
 
-module.exports = new EdgeRepository();
+export default new EdgeRepository();

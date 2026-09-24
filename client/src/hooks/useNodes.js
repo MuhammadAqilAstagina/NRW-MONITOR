@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import api from '../api/axios';
+import { useState, useEffect, useCallback } from "react";
+import api from "../api/axios";
 
 export function useNodes(zoneId) {
   const [nodes, setNodes] = useState([]);
@@ -10,7 +10,7 @@ export function useNodes(zoneId) {
     setLoading(true);
     setError(null);
     try {
-      const url = zoneId ? `/nodes?zoneId=${zoneId}` : '/nodes';
+      const url = zoneId ? `/nodes?zoneId=${zoneId}` : "/nodes";
       const res = await api.get(url);
       setNodes(res.data || []);
     } catch (e) {
@@ -20,7 +20,9 @@ export function useNodes(zoneId) {
     }
   }, [zoneId]);
 
-  useEffect(() => { fetchNodes(); }, [fetchNodes]);
+  useEffect(() => {
+    fetchNodes();
+  }, [fetchNodes]);
 
   return { nodes, loading, error, refetch: fetchNodes };
 }

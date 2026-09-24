@@ -1,11 +1,13 @@
-const express = require('express');
+import express from 'express';
+import { apiResponse } from '../utils/formatters.js';
+import { requireRole } from '../middleware/auth.js';
+import { node as nodeRepository } from '../repositories/index.js'; // untuk bulk-create validasi findByNodeId
+import { node as nodeService } from '../services/index.js';       // untuk hardDeleteAllSoftDeleted
+import prisma from '../lib/prisma.js';
+import { ValidationError } from '../utils/errors.js';
+import { cacheDelPattern } from '../lib/redis.js';
+
 const router = express.Router();
-const { apiResponse } = require('../utils/formatters');
-const { requireRole } = require('../middleware/auth');
-const { node: nodeRepository } = require('../repositories');
-const { audit: auditRepository } = require('../repositories');
-const prisma = require('../lib/prisma');
-const { NotFoundError, ValidationError } = require('../utils/errors');
 
 router.post('/bulk-create', requireRole('ADMIN'), async (req, res) => {
   try {
@@ -23,6 +25,7 @@ router.post('/bulk-create', requireRole('ADMIN'), async (req, res) => {
     }
 
     const result = await prisma.$transaction(async (tx) => {
+      const createdLocal = [];
       for (const data of nodes) {
         const node = await tx.node.create({
           data: {
@@ -35,25 +38,22 @@ router.post('/bulk-create', requireRole('ADMIN'), async (req, res) => {
             location: data.location || null,
             description: data.description || null,
             sr: data.sr != null ? Number(data.sr) : null,
-            flowMeter: data.flowMeter != null ? Number(data.flowMeter) : null,
+             maxFlowMeter: data.maxFlowMeter != null ? Number(data.maxFlowMeter) : null,
             scadaCode: data.scadaCode || null,
-            dataMode: data.dataMode || 'AUTO',
             posX: data.posX != null ? Number(data.posX) : null,
             posY: data.posY != null ? Number(data.posY) : null,
           },
         });
-        created.push(node);
-
-        await auditRepository.log({
-          entityType: 'Node',
-          entityId: String(node.id),
-          action: 'CREATE',
-          newData: node,
-          actorId: req.user?.id || 'SYSTEM',
-        });
+        createdLocal.push(node);
       }
-      return created;
+      return createdLocal;
     });
+
+    await cacheDelPattern('nodes:*');
+    await cacheDelPattern('totals:*');
+
+    const io = req.app.get('io');
+    if (io) io.emit('node:created', {});
 
     apiResponse(res, { data: { count: result.length, nodes: result }, status: 201 });
   } catch (error) {
@@ -69,30 +69,44 @@ router.delete('/bulk-delete', requireRole('ADMIN'), async (req, res) => {
     if (!Array.isArray(ids) || ids.length === 0) throw new ValidationError('ids array required');
     if (ids.length > 100) throw new ValidationError('Maximum 100 nodes per bulk delete');
 
-    const result = await prisma.$transaction(async (tx) => {
-      let count = 0;
+    let count = 0;
+    const deletedZoneIds = new Set();
+    await prisma.$transaction(async (tx) => {
       for (const id of ids) {
         const node = await tx.node.findUnique({ where: { id: Number(id) } });
         if (!node) continue;
 
-        await tx.node.update({
-          where: { id: Number(id) },
+        if (node.zoneId) deletedZoneIds.add(node.zoneId);
+
+        await tx.reading.deleteMany({ where: { nodeId: node.id } });
+        await tx.edge.updateMany({
+          where: { OR: [{ fromNodeId: node.id }, { toNodeId: node.id }] },
           data: { deletedAt: new Date() },
         });
-
-        await auditRepository.log({
-          entityType: 'Node',
-          entityId: String(id),
-          action: 'DELETE',
-          oldData: node,
-          actorId: req.user?.id || 'SYSTEM',
+        await tx.node.update({
+          where: { id: node.id },
+          data: { deletedAt: new Date() },
         });
         count++;
       }
-      return count;
     });
 
-    apiResponse(res, { data: { deleted: result } });
+    await cacheDelPattern('nodes:*');
+    await cacheDelPattern('edges:*');
+    await cacheDelPattern('totals:*');
+
+    const io = req.app.get('io');
+    if (io) {
+      if (deletedZoneIds.size > 0) {
+        for (const zoneId of deletedZoneIds) {
+          io.to('zone:' + zoneId).emit('node:deleted', {});
+        }
+      } else {
+        io.emit('node:deleted', {});
+      }
+    }
+
+    apiResponse(res, { data: { deleted: count } });
   } catch (error) {
     if (error instanceof ValidationError) return apiResponse(res, { success: false, error: error.message, status: 400 });
     console.error('Bulk delete nodes error:', error);
@@ -105,8 +119,8 @@ router.put('/bulk-update-zone', requireRole('ADMIN'), async (req, res) => {
     const { ids, zoneId } = req.body;
     if (!Array.isArray(ids) || ids.length === 0) throw new ValidationError('ids array required');
 
-    const result = await prisma.$transaction(async (tx) => {
-      let count = 0;
+    let count = 0;
+    await prisma.$transaction(async (tx) => {
       for (const id of ids) {
         const node = await tx.node.findUnique({ where: { id: Number(id) } });
         if (!node) continue;
@@ -115,22 +129,17 @@ router.put('/bulk-update-zone', requireRole('ADMIN'), async (req, res) => {
           where: { id: Number(id) },
           data: { zoneId: zoneId ? Number(zoneId) : null },
         });
-
-        await auditRepository.log({
-          entityType: 'Node',
-          entityId: String(id),
-          action: 'UPDATE',
-          oldData: { zoneId: node.zoneId },
-          newData: { zoneId: zoneId ? Number(zoneId) : null },
-          changedFields: ['zoneId'],
-          actorId: req.user?.id || 'SYSTEM',
-        });
         count++;
       }
-      return count;
     });
 
-    apiResponse(res, { data: { updated: result } });
+    await cacheDelPattern('nodes:*');
+    await cacheDelPattern('totals:*');
+
+    const io = req.app.get('io');
+    if (io) io.emit('node:updated', {});
+
+    apiResponse(res, { data: { updated: count } });
   } catch (error) {
     if (error instanceof ValidationError) return apiResponse(res, { success: false, error: error.message, status: 400 });
     console.error('Bulk update zone error:', error);
@@ -138,4 +147,42 @@ router.put('/bulk-update-zone', requireRole('ADMIN'), async (req, res) => {
   }
 });
 
-module.exports = router;
+router.post('/bulk-hard-delete', requireRole('ADMIN'), async (req, res) => {
+  try {
+    const { ids } = req.body;
+    let result;
+
+    if (Array.isArray(ids) && ids.length > 0) {
+      if (ids.length > 100) throw new ValidationError('Maximum 100 nodes per bulk hard delete');
+      let count = 0;
+      await prisma.$transaction(async (tx) => {
+        for (const id of ids) {
+          const node = await tx.node.findUnique({ where: { id: Number(id) } });
+          if (!node || !node.deletedAt) continue;
+          await tx.reading.deleteMany({ where: { nodeId: node.id } });
+          await tx.edge.deleteMany({ where: { OR: [{ fromNodeId: node.id }, { toNodeId: node.id }], deletedAt: { not: null } } });
+          await tx.node.delete({ where: { id: node.id } });
+          count++;
+        }
+      });
+      result = { deleted: count };
+    } else {
+      result = await nodeService.hardDeleteAllSoftDeleted();
+    }
+
+    await cacheDelPattern('nodes:*');
+    await cacheDelPattern('edges:*');
+    await cacheDelPattern('totals:*');
+
+    const io = req.app.get('io');
+    if (io) io.emit('node:deleted', {});
+
+    apiResponse(res, { data: result });
+  } catch (error) {
+    if (error instanceof ValidationError) return apiResponse(res, { success: false, error: error.message, status: 400 });
+    console.error('Bulk hard delete nodes error:', error);
+    apiResponse(res, { success: false, error: error.message || 'Internal server error', status: 500 });
+  }
+});
+
+export default router;

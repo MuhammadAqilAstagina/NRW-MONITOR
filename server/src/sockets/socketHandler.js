@@ -1,38 +1,45 @@
-const cookie = require('cookie');
-const { user: userRepository } = require('../repositories');
+import { parseCookie } from "cookie";
+import { user as userRepository } from "../repositories/index.js";
+import prisma from "../lib/prisma.js";
 
 function setupSocket(io) {
   io.use((socket, next) => {
     try {
       const rawCookie = socket.handshake.headers.cookie;
       if (!rawCookie) {
-        // Allow anonymous connections for public view (MonitorPage /view)
         socket.user = null;
         socket.isAnonymous = true;
         return next();
       }
 
-      const parsed = cookie.parse(rawCookie);
+      // PERBAIKAN: Langsung panggil fungsi parseCookie yang di-import
+      const parsed = parseCookie(rawCookie);
       const sessionId = parsed.sessionId;
+      
       if (!sessionId) {
         socket.user = null;
         socket.isAnonymous = true;
         return next();
       }
 
-      userRepository.findSessionByToken(sessionId)
+      userRepository
+        .findSessionByToken(sessionId)
         .then((session) => {
           if (!session || !session.user) {
             socket.user = null;
             socket.isAnonymous = true;
             return next();
           }
-          if (!session.user.isActive) return next(new Error('Account is deactivated'));
-          socket.user = {
-            id: session.user.id,
-            username: session.user.username,
-            role: session.user.role,
-            name: session.user.name,
+          
+          if (!session.user.isActive) {
+            return next(new Error("Account is deactivated"));
+          }
+
+          socket.user = { 
+            id: session.user.id, 
+            username: session.user.username, 
+            role: session.user.role, 
+            name: session.user.name 
           };
           socket.isAnonymous = false;
           next();
@@ -50,17 +57,64 @@ function setupSocket(io) {
   });
 
   io.on("connection", (socket) => {
-    console.log("Client connected:", socket.id, "(user:", socket.user?.username || "anonymous" + ")");
-
+    console.log("Client connected:", socket.id, "(user:", socket.user?.username || "anonymous", ")");
+    
     socket.on("join:zone", (zoneId) => {
-      if (zoneId) {
-        socket.join("zone:" + zoneId);
+      if (zoneId) socket.join("zone:" + zoneId);
+    });
+    
+    socket.on("leave:zone", (zoneId) => {
+      if (zoneId) socket.leave("zone:" + zoneId);
+    });
+    
+    socket.on("node:reconnect", async (nodeId) => {
+      try {
+        if (socket.isAnonymous) return;
+        const node = await prisma.node.findFirst({ where: { nodeId: nodeId } });
+        if (!node || node.isLocked || !['OFFLINE', 'ERROR'].includes(node.status)) return;
+        const updated = await prisma.node.update({
+          where: { id: node.id },
+          data: { status: 'ONLINE', lastDataAt: new Date() },
+        });
+        if (updated.zoneId) {
+          io.to('zone:' + updated.zoneId).emit('status:update', {
+            nodeId: updated.nodeId,
+            status: updated.status,
+            isLocked: updated.isLocked,
+            currentFlowRate: updated.currentFlowRate,
+            lastDataAt: updated.lastDataAt?.toISOString() || null,
+          });
+        }
+      } catch (err) {
+        console.error('[Socket] node:reconnect error:', err.message);
       }
     });
 
-    socket.on("leave:zone", (zoneId) => {
-      if (zoneId) {
-        socket.leave("zone:" + zoneId);
+    socket.on("nodes:reconnect", async (nodeIds) => {
+      try {
+        if (socket.isAnonymous || !Array.isArray(nodeIds) || nodeIds.length === 0) return;
+        const nodes = await prisma.node.findMany({
+          where: { nodeId: { in: nodeIds }, isLocked: false, status: { in: ['OFFLINE', 'ERROR'] }, deletedAt: null },
+        });
+        if (nodes.length === 0) return;
+        const now = new Date();
+        await prisma.node.updateMany({
+          where: { id: { in: nodes.map(n => n.id) } },
+          data: { status: 'ONLINE', lastDataAt: now },
+        });
+        for (const node of nodes) {
+          if (node.zoneId) {
+            io.to('zone:' + node.zoneId).emit('status:update', {
+              nodeId: node.nodeId,
+              status: 'ONLINE',
+              isLocked: node.isLocked,
+              currentFlowRate: node.currentFlowRate,
+              lastDataAt: now.toISOString(),
+            });
+          }
+        }
+      } catch (err) {
+        console.error('[Socket] nodes:reconnect error:', err.message);
       }
     });
 
@@ -70,4 +124,4 @@ function setupSocket(io) {
   });
 }
 
-module.exports = { setupSocket };
+export { setupSocket };

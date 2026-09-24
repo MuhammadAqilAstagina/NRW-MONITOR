@@ -1,7 +1,8 @@
-const express = require('express');
+import express from 'express';
+import { authenticate } from '../middleware/auth.js';
+import { exportService } from '../services/index.js';
+
 const router = express.Router();
-const { authenticate } = require('../middleware/auth');
-const exportService = require('../services/export.service');
 
 /**
  * @swagger
@@ -97,4 +98,4 @@ router.get('/zones', authenticate, async (req, res) => {
   }
 });
 
-module.exports = router;
+export default router;

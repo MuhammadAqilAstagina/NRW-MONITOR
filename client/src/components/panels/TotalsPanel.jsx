@@ -1,4 +1,4 @@
-import { useThresholdStatus } from '../../hooks/useThresholdStatus';
+import { useThresholdStatus } from "../../hooks/useThresholdStatus";
 
 export default function TotalsPanel({ totals, loading, zoneId, refetch: _refetch, nrw }) {
   const { status: threshold } = useThresholdStatus(zoneId);
@@ -43,15 +43,19 @@ export default function TotalsPanel({ totals, loading, zoneId, refetch: _refetch
   const alertCount = threshold?.nodesWithAlerts ?? 0;
   const totalNodes = threshold?.totalNodes ?? totals.nodeCount ?? 0;
 
-  const rasioColor = isAboveTarget ? 'text-error' : 'text-purple';
-  const rasioBg = isAboveTarget ? 'rgba(211, 47, 47, 0.12)' : undefined;
-  const rasioBorder = isAboveTarget ? 'rgba(211, 47, 47, 0.3)' : undefined;
+  const rasioColor = isAboveTarget ? "text-error" : "text-purple";
+  const rasioBg = isAboveTarget ? "rgba(211, 47, 47, 0.12)" : undefined;
+  const rasioBorder = isAboveTarget ? "rgba(211, 47, 47, 0.3)" : undefined;
 
   let rasioBadge = null;
   if (isAboveTarget) {
-    rasioBadge = <span style={{ fontSize: 9, color: 'var(--color-error)' }}>↑ Target {targetNRW}%</span>;
+    rasioBadge = (
+      <span style={{ fontSize: 9, color: "var(--color-error)" }}>↑ Target {targetNRW}%</span>
+    );
   } else if (targetNRW != null) {
-    rasioBadge = <span style={{ fontSize: 9, color: 'var(--text-muted)' }}>Target {targetNRW}%</span>;
+    rasioBadge = (
+      <span style={{ fontSize: 9, color: "var(--text-muted)" }}>Target {targetNRW}%</span>
+    );
   }
 
   return (
@@ -59,7 +63,14 @@ export default function TotalsPanel({ totals, loading, zoneId, refetch: _refetch
       <div className="bg-bg-card rounded-lg p-3 shadow-card">
         <h3 className="m-0 mb-2 text-xs font-semibold text-text-primary flex items-center justify-between">
           Total {zoneId ? "Zona Aktif" : "Semua Zona"}
-          {isAboveTarget && <span title={`Above ${targetNRW}% target`} style={{ color: 'var(--color-error)', fontSize: 14 }}>⚠️</span>}
+          {isAboveTarget && (
+            <span
+              title={`Above ${targetNRW}% target`}
+              style={{ color: "var(--color-error)", fontSize: 14 }}
+            >
+              ⚠️
+            </span>
+          )}
         </h3>
 
         <div className="grid grid-cols-2 gap-1.5 mb-2">
@@ -69,11 +80,28 @@ export default function TotalsPanel({ totals, loading, zoneId, refetch: _refetch
           {statCard("Pemakaian", totals.pemakaian, "L/s", "text-purple")}
         </div>
 
-        <h4 className="my-1.5 mb-1 text-[10px] font-semibold text-text-secondary">Breakdown Kehilangan Air</h4>
+        <h4 className="my-1.5 mb-1 text-[10px] font-semibold text-text-secondary">
+          Breakdown Kehilangan Air
+        </h4>
         <div className="grid grid-cols-2 gap-1.5">
-          {statCard("Prod - Distribusi", totals.breakdown?.produksiMinDistribusi ?? 0, "L/s", "text-orange")}
-          {statCard("Dist - Pemakaian", totals.breakdown?.distribusiMinPemakaian ?? 0, "L/s", "text-error")}
-          {statCard("Prod - Pemakaian", totals.breakdown?.produksiMinPemakaian ?? 0, "L/s", "text-error")}
+          {statCard(
+            "Prod - Distribusi",
+            totals.breakdown?.produksiMinDistribusi ?? 0,
+            "L/s",
+            "text-orange"
+          )}
+          {statCard(
+            "Dist - Pemakaian",
+            totals.breakdown?.distribusiMinPemakaian ?? 0,
+            "L/s",
+            "text-error"
+          )}
+          {statCard(
+            "Prod - Pemakaian",
+            totals.breakdown?.produksiMinPemakaian ?? 0,
+            "L/s",
+            "text-error"
+          )}
           {statCard("Rasio", rasio, "%", rasioColor, {
             bgColor: rasioBg,
             borderColor: rasioBorder,
@@ -88,10 +116,18 @@ export default function TotalsPanel({ totals, loading, zoneId, refetch: _refetch
       </div>
 
       {alertCount > 0 && (
-        <div className="flex items-center gap-2 p-2 rounded-lg" style={{ background: 'rgba(245, 124, 0, 0.1)', border: '1px solid rgba(245, 124, 0, 0.25)' }}>
+        <div
+          className="flex items-center gap-2 p-2 rounded-lg"
+          style={{
+            background: "rgba(245, 124, 0, 0.1)",
+            border: "1px solid rgba(245, 124, 0, 0.25)",
+          }}
+        >
           <span style={{ fontSize: 14 }}>⚠️</span>
           <div className="flex-1">
-            <div className="text-[10px] font-semibold text-warning">{alertCount} node(s) above threshold</div>
+            <div className="text-[10px] font-semibold text-warning">
+              {alertCount} node(s) above threshold
+            </div>
             <div className="text-[9px] text-text-muted">Periksa diagram untuk detail</div>
           </div>
         </div>
@@ -99,14 +135,26 @@ export default function TotalsPanel({ totals, loading, zoneId, refetch: _refetch
 
       {nrw && (nrw.pemakaianPerSR != null || nrw.totalSR != null) && (
         <div className="bg-bg-card rounded-lg p-3 shadow-card">
-          <h4 className="my-0 mb-1.5 text-[10px] font-semibold text-text-secondary">Per Sambungan (SR)</h4>
+          <h4 className="my-0 mb-1.5 text-[10px] font-semibold text-text-secondary">
+            Per Sambungan (SR)
+          </h4>
           <div className="grid grid-cols-2 gap-1.5">
             {statCard("Total SR", nrw.totalSR ?? 0, "SR", "text-info")}
-            {statCard("Pemakaian/SR", nrw.pemakaianPerSR != null ? nrw.pemakaianPerSR : '—', "L/s", "text-accent")}
+            {statCard(
+              "Pemakaian/SR",
+              nrw.pemakaianPerSR != null ? nrw.pemakaianPerSR : "—",
+              "L/s",
+              "text-accent"
+            )}
           </div>
           {nrw.rasioVsTarget != null && (
             <div className="mt-1.5 text-[9px] text-text-muted">
-              Rasio vs Target: <span className={nrw.rasioVsTarget > 1 ? 'text-error font-bold' : 'text-success font-bold'}>
+              Rasio vs Target:{" "}
+              <span
+                className={
+                  nrw.rasioVsTarget > 1 ? "text-error font-bold" : "text-success font-bold"
+                }
+              >
                 {(nrw.rasioVsTarget * 100).toFixed(1)}%
               </span>
             </div>

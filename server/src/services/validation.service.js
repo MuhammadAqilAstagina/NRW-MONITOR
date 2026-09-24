@@ -1,9 +1,9 @@
-const prisma = require('../lib/prisma');
+import prisma from '../lib/prisma.js';
 
 const rules = {
   node: [
     { field: 'sr', validate: (v) => v == null || v >= 0, message: 'SR harus >= 0' },
-    { field: 'flowMeter', validate: (v) => v == null || v >= 0, message: 'Flow meter harus >= 0' },
+    { field: 'maxFlowMeter', validate: (v) => v == null || v >= 0, message: 'Max flow meter harus >= 0' },
     {
       field: 'scadaCode',
       validate: async (v, ctx) => {
@@ -29,58 +29,40 @@ const rules = {
 async function validateEntity(entityType, data, context = {}) {
   const entityRules = rules[entityType];
   if (!entityRules) return { valid: true, errors: [] };
-
   const errors = [];
   for (const rule of entityRules) {
     const value = data[rule.field];
     try {
       const result = await rule.validate(value, context);
-      if (!result) {
-        errors.push({ field: rule.field, message: rule.message, value });
-      }
-    } catch (e) {
+      if (!result) errors.push({ field: rule.field, message: rule.message, value });
+    } catch {
       errors.push({ field: rule.field, message: rule.message, value });
     }
   }
+  return { valid: errors.length === 0, errors };
+}
 
+async function validateNodeImport(nodes) {
+  const errors = [];
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i];
+    if (!node.nodeId) errors.push({ index: i, field: 'nodeId', message: 'nodeId required' });
+    if (!node.name) errors.push({ index: i, field: 'name', message: 'name required' });
+    if (!node.typeId) errors.push({ index: i, field: 'typeId', message: 'typeId required' });
+  }
   return { valid: errors.length === 0, errors };
 }
 
 async function getDataQualitySummary() {
-  const [totalNodes, nodesWithoutZone, nodesWithoutReading, totalEdges, edgesWithDeletedNodes, duplicateScadaCodes] = await Promise.all([
+  const [totalNodes, nodesWithoutZone, nodesWithoutReading, totalEdges] = await Promise.all([
     prisma.node.count({ where: { deletedAt: null } }),
     prisma.node.count({ where: { deletedAt: null, zoneId: null } }),
     prisma.node.count({ where: { deletedAt: null, reading: null } }),
     prisma.edge.count({ where: { deletedAt: null } }),
-    prisma.$queryRaw`
-      SELECT COUNT(*) as count FROM edges e
-      LEFT JOIN nodes n1 ON e.from_node_id = n1.id AND n1.deleted_at IS NULL
-      LEFT JOIN nodes n2 ON e.to_node_id = n2.id AND n2.deleted_at IS NULL
-      WHERE e.deleted_at IS NULL AND (n1.id IS NULL OR n2.id IS NULL)
-    `,
-    prisma.$queryRaw`
-      SELECT scada_code, COUNT(*) as count FROM nodes
-      WHERE deleted_at IS NULL AND scada_code IS NOT NULL AND scada_code != ''
-      GROUP BY scada_code HAVING COUNT(*) > 1
-    `,
   ]);
-
-  const edgesWithDeleted = Array.isArray(edgesWithDeletedNodes) ? Number(edgesWithDeletedNodes[0]?.count || 0) : 0;
-  const dupScada = Array.isArray(duplicateScadaCodes) ? duplicateScadaCodes.length : 0;
-  const issues = nodesWithoutZone + nodesWithoutReading + edgesWithDeleted + dupScada;
+  const issues = nodesWithoutZone + nodesWithoutReading;
   const score = totalNodes > 0 ? Math.max(0, Math.round(((totalNodes - nodesWithoutZone - nodesWithoutReading) / totalNodes) * 100)) : 100;
-
-  return {
-    score,
-    totalNodes,
-    totalEdges,
-    nodesWithoutZone,
-    nodesWithoutReading,
-    edgesWithDeletedNodes: edgesWithDeleted,
-    duplicateScadaCodes: dupScada,
-    duplicateScadaDetails: Array.isArray(duplicateScadaCodes) ? duplicateScadaCodes : [],
-    issues,
-  };
+  return { score, totalNodes, totalEdges, nodesWithoutZone, nodesWithoutReading, issues };
 }
 
-module.exports = { validateEntity, getDataQualitySummary, rules };
+export { validateEntity, getDataQualitySummary, validateNodeImport };

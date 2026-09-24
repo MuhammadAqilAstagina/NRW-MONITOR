@@ -1,5 +1,5 @@
-const BaseRepository = require('./base.repository');
-const prisma = require('../lib/prisma');
+import BaseRepository from './base.repository.js';
+import prisma from '../lib/prisma.js';
 
 class UserRepository extends BaseRepository {
   constructor() {
@@ -16,43 +16,32 @@ class UserRepository extends BaseRepository {
     return this.update(id, { lastLoginAt: new Date() });
   }
 
-  async createSession(userId, refreshToken, expiresAt, userAgent, ipAddress) {
+  async createSession(userId, refreshToken, expiresAt) {
     return prisma.session.create({
       data: {
         userId: Number(userId),
         refreshToken,
         expiresAt: new Date(expiresAt),
-        userAgent: userAgent || null,
-        ipAddress: ipAddress || null,
       },
     });
   }
 
   async findSessionByToken(refreshToken) {
     return prisma.session.findFirst({
-      where: { refreshToken: String(refreshToken), revokedAt: null, expiresAt: { gt: new Date() } },
+      where: { refreshToken: String(refreshToken), expiresAt: { gt: new Date() } },
       include: { user: true },
     });
   }
 
-  async findRevokedSession(sessionId) {
-    return prisma.session.findFirst({
-      where: { refreshToken: String(sessionId), revokedAt: { not: null } },
-      select: { userId: true },
-    });
-  }
-
-  async revokeSession(sessionId) {
-    return prisma.session.updateMany({
+  async deleteSession(sessionId) {
+    return prisma.session.deleteMany({
       where: { refreshToken: String(sessionId) },
-      data: { revokedAt: new Date() },
     });
   }
 
-  async revokeAllUserSessions(userId) {
-    return prisma.session.updateMany({
-      where: { userId: Number(userId), revokedAt: null },
-      data: { revokedAt: new Date() },
+  async deleteAllUserSessions(userId) {
+    return prisma.session.deleteMany({
+      where: { userId: Number(userId) },
     });
   }
 
@@ -63,4 +52,4 @@ class UserRepository extends BaseRepository {
   }
 }
 
-module.exports = new UserRepository();
+export default new UserRepository();

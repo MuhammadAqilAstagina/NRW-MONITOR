@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import api from '../api/axios';
+import { useState, useEffect, useCallback } from "react";
+import api from "../api/axios";
 
 export function useThresholdStatus(zoneId) {
   const [status, setStatus] = useState(null);
@@ -7,7 +7,10 @@ export function useThresholdStatus(zoneId) {
   const [error, setError] = useState(null);
 
   const fetch = useCallback(async () => {
-    if (!zoneId) { setStatus(null); return; }
+    if (!zoneId) {
+      setStatus(null);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {

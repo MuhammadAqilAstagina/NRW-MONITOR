@@ -1,4 +1,4 @@
-const BaseRepository = require('./base.repository');
+import BaseRepository from './base.repository.js';
 
 class ZoneRepository extends BaseRepository {
   constructor() {
@@ -8,7 +8,6 @@ class ZoneRepository extends BaseRepository {
   async findByCode(code) {
     return this.model.findFirst({
       where: { code: String(code), deletedAt: null },
-      include: { dmaConfig: true },
     });
   }
 
@@ -16,16 +15,16 @@ class ZoneRepository extends BaseRepository {
     const { where = {}, include = {} } = options;
     return this.findMany({
       where,
-      include: { dmaConfig: true, _count: { select: { nodes: true } }, ...include },
+      include: { _count: { select: { nodes: true } }, ...include },
     });
   }
 
   async findByIdWithConfig(id, options = {}) {
     const { include = {} } = options;
     return this.findById(id, {
-      include: { dmaConfig: true, nodes: { include: { type: true } }, ...include },
+      include: { nodes: { include: { type: true } }, ...include },
     });
   }
 }
 
-module.exports = new ZoneRepository();
+export default new ZoneRepository();

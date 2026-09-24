@@ -26,7 +26,10 @@ export function AuthProvider({ children }) {
   }, []);
 
   const changePassword = useCallback(async (currentPassword, newPassword) => {
-    const res = await api.post("/auth/change-password", { oldPassword: currentPassword, newPassword });
+    const res = await api.post("/auth/change-password", {
+      oldPassword: currentPassword,
+      newPassword,
+    });
     const { user: userData } = res.data;
     setUser(userData);
     return res.data;

@@ -1,43 +1,72 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useMeterTypes } from '../../hooks/useMeterTypes';
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useMeterTypes } from "../../hooks/useMeterTypes";
 
-const EMPTY_FORM = { code: '', name: '', icon: '📊', category: '', description: '' };
+const EMPTY_FORM = { code: "", name: "", icon: "📊", category: "", description: "" };
 
 export default function MeterTypesPage() {
   const navigate = useNavigate();
-  const { meterTypes, loading, error, createMeterType, updateMeterType, deleteMeterType } = useMeterTypes();
+  const { meterTypes, loading, error, createMeterType, updateMeterType, deleteMeterType } =
+    useMeterTypes();
   const [form, setForm] = useState(EMPTY_FORM);
   const [editId, setEditId] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(null);
 
   const filtered = meterTypes.filter((t) => {
     const q = search.toLowerCase();
-    return !q || t.code?.toLowerCase().includes(q) || t.name?.toLowerCase().includes(q) || t.category?.toLowerCase().includes(q);
+    return (
+      !q ||
+      t.code?.toLowerCase().includes(q) ||
+      t.name?.toLowerCase().includes(q) ||
+      t.category?.toLowerCase().includes(q)
+    );
   });
 
-  function openCreate() { setForm(EMPTY_FORM); setEditId(null); setShowForm(true); }
-  function openEdit(t) { setForm({ code: t.code || '', name: t.name || '', icon: t.icon || '📊', category: t.category || '', description: t.description || '' }); setEditId(t.id); setShowForm(true); }
+  function openCreate() {
+    setForm(EMPTY_FORM);
+    setEditId(null);
+    setShowForm(true);
+  }
+  function openEdit(t) {
+    setForm({
+      code: t.code || "",
+      name: t.name || "",
+      icon: t.icon || "📊",
+      category: t.category || "",
+      description: t.description || "",
+    });
+    setEditId(t.id);
+    setShowForm(true);
+  }
 
   async function handleSave(e) {
     e.preventDefault();
     if (!form.code.trim() || !form.name.trim()) return;
     setSaving(true);
     try {
-      if (editId) { await updateMeterType(editId, form); }
-      else { await createMeterType(form); }
+      if (editId) {
+        await updateMeterType(editId, form);
+      } else {
+        await createMeterType(form);
+      }
       setShowForm(false);
     } catch (e) {
       alert(e.response?.data?.error || e.message);
-    } finally { setSaving(false); }
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleDelete(id) {
-    try { await deleteMeterType(id); setConfirmDelete(null); }
-    catch (e) { alert(e.response?.data?.error || e.message); }
+    try {
+      await deleteMeterType(id);
+      setConfirmDelete(null);
+    } catch (e) {
+      alert(e.response?.data?.error || e.message);
+    }
   }
 
   return (
@@ -49,15 +78,34 @@ export default function MeterTypesPage() {
             <p className="text-xs text-text-muted mt-1">{meterTypes.length} tipe terdaftar</p>
           </div>
           <div className="flex gap-2">
-            <button onClick={() => navigate('/dashboard/master-data')} className="px-3 py-1.5 text-xs font-semibold bg-bg-card border border-border rounded-lg hover:bg-bg-hover cursor-pointer">← Kembali</button>
-            <button onClick={openCreate} className="px-3 py-1.5 text-xs font-semibold bg-primary text-white rounded-lg hover:opacity-90 cursor-pointer">+ Tambah</button>
+            <button
+              onClick={() => navigate("/dashboard/master-data")}
+              className="px-3 py-1.5 text-xs font-semibold bg-bg-card border border-border rounded-lg hover:bg-bg-hover cursor-pointer"
+            >
+              ← Kembali
+            </button>
+            <button
+              onClick={openCreate}
+              className="px-3 py-1.5 text-xs font-semibold bg-primary text-white rounded-lg hover:opacity-90 cursor-pointer"
+            >
+              + Tambah
+            </button>
           </div>
         </div>
 
-        {error && <div className="mb-4 p-3 bg-error/10 border border-error/30 rounded-lg text-xs text-error">{error}</div>}
+        {error && (
+          <div className="mb-4 p-3 bg-error/10 border border-error/30 rounded-lg text-xs text-error">
+            {error}
+          </div>
+        )}
 
         <div className="mb-4">
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari kode, nama, atau kategori..." className="w-full px-3 py-2 text-xs bg-bg-card border border-border rounded-lg outline-none focus:border-primary" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari kode, nama, atau kategori..."
+            className="w-full px-3 py-2 text-xs bg-bg-card border border-border rounded-lg outline-none focus:border-primary"
+          />
         </div>
 
         <div className="bg-bg-card rounded-xl border border-border overflow-hidden">
@@ -72,17 +120,44 @@ export default function MeterTypesPage() {
               </tr>
             </thead>
             <tbody>
-              {loading && <tr><td colSpan={5} className="px-4 py-8 text-center text-text-muted">Memuat...</td></tr>}
-              {!loading && filtered.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-text-muted">Tidak ada data</td></tr>}
+              {loading && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-text-muted">
+                    Memuat...
+                  </td>
+                </tr>
+              )}
+              {!loading && filtered.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-8 text-center text-text-muted">
+                    Tidak ada data
+                  </td>
+                </tr>
+              )}
               {filtered.map((t) => (
-                <tr key={t.id} className="border-b border-border-light hover:bg-bg-hover transition-colors">
-                  <td className="px-4 py-2.5 font-mono font-semibold text-text-primary">{t.code}</td>
+                <tr
+                  key={t.id}
+                  className="border-b border-border-light hover:bg-bg-hover transition-colors"
+                >
+                  <td className="px-4 py-2.5 font-mono font-semibold text-text-primary">
+                    {t.code}
+                  </td>
                   <td className="px-4 py-2.5 text-text-primary">{t.name}</td>
-                  <td className="px-4 py-2.5 text-text-secondary">{t.category || '—'}</td>
+                  <td className="px-4 py-2.5 text-text-secondary">{t.category || "—"}</td>
                   <td className="px-4 py-2.5 text-lg">{t.icon}</td>
                   <td className="px-4 py-2.5 text-right">
-                    <button onClick={() => openEdit(t)} className="text-primary hover:underline cursor-pointer bg-transparent border-none text-xs mr-2">Edit</button>
-                    <button onClick={() => setConfirmDelete(t)} className="text-error hover:underline cursor-pointer bg-transparent border-none text-xs">Hapus</button>
+                    <button
+                      onClick={() => openEdit(t)}
+                      className="text-primary hover:underline cursor-pointer bg-transparent border-none text-xs mr-2"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => setConfirmDelete(t)}
+                      className="text-error hover:underline cursor-pointer bg-transparent border-none text-xs"
+                    >
+                      Hapus
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -91,35 +166,89 @@ export default function MeterTypesPage() {
         </div>
 
         {showForm && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setShowForm(false)}>
-            <div className="bg-bg-card rounded-xl border border-border shadow-lg w-full max-w-sm p-5" onClick={(e) => e.stopPropagation()}>
-              <h3 className="text-sm font-bold text-text-primary mb-4">{editId ? 'Edit Meter Type' : 'Tambah Meter Type'}</h3>
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+            onClick={() => setShowForm(false)}
+          >
+            <div
+              className="bg-bg-card rounded-xl border border-border shadow-lg w-full max-w-sm p-5"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3 className="text-sm font-bold text-text-primary mb-4">
+                {editId ? "Edit Meter Type" : "Tambah Meter Type"}
+              </h3>
               <form onSubmit={handleSave} className="flex flex-col gap-3">
                 <div>
-                  <label className="block text-[10px] font-semibold text-text-muted mb-1">Kode *</label>
-                  <input required value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg outline-none focus:border-primary" placeholder="US, EM, DM..." />
+                  <label className="block text-[10px] font-semibold text-text-muted mb-1">
+                    Kode *
+                  </label>
+                  <input
+                    required
+                    value={form.code}
+                    onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
+                    className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg outline-none focus:border-primary"
+                    placeholder="US, EM, DM..."
+                  />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-semibold text-text-muted mb-1">Nama *</label>
-                  <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg outline-none focus:border-primary" />
+                  <label className="block text-[10px] font-semibold text-text-muted mb-1">
+                    Nama *
+                  </label>
+                  <input
+                    required
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg outline-none focus:border-primary"
+                  />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] font-semibold text-text-muted mb-1">Icon</label>
-                    <input value={form.icon} onChange={(e) => setForm({ ...form, icon: e.target.value })} className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg outline-none" />
+                    <label className="block text-[10px] font-semibold text-text-muted mb-1">
+                      Icon
+                    </label>
+                    <input
+                      value={form.icon}
+                      onChange={(e) => setForm({ ...form, icon: e.target.value })}
+                      className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg outline-none"
+                    />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-semibold text-text-muted mb-1">Kategori</label>
-                    <input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg outline-none" />
+                    <label className="block text-[10px] font-semibold text-text-muted mb-1">
+                      Kategori
+                    </label>
+                    <input
+                      value={form.category}
+                      onChange={(e) => setForm({ ...form, category: e.target.value })}
+                      className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg outline-none"
+                    />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-[10px] font-semibold text-text-muted mb-1">Deskripsi</label>
-                  <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg outline-none resize-none" />
+                  <label className="block text-[10px] font-semibold text-text-muted mb-1">
+                    Deskripsi
+                  </label>
+                  <textarea
+                    value={form.description}
+                    onChange={(e) => setForm({ ...form, description: e.target.value })}
+                    rows={2}
+                    className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg outline-none resize-none"
+                  />
                 </div>
                 <div className="flex gap-2 mt-1">
-                  <button type="button" onClick={() => setShowForm(false)} className="flex-1 py-2 text-xs font-semibold bg-bg-sidebar border border-border rounded-lg hover:bg-bg-hover cursor-pointer">Batal</button>
-                  <button type="submit" disabled={saving || !form.code.trim() || !form.name.trim()} className="flex-1 py-2 text-xs font-semibold bg-primary text-white rounded-lg hover:opacity-90 cursor-pointer disabled:opacity-50">{saving ? 'Menyimpan...' : 'Simpan'}</button>
+                  <button
+                    type="button"
+                    onClick={() => setShowForm(false)}
+                    className="flex-1 py-2 text-xs font-semibold bg-bg-sidebar border border-border rounded-lg hover:bg-bg-hover cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving || !form.code.trim() || !form.name.trim()}
+                    className="flex-1 py-2 text-xs font-semibold bg-primary text-white rounded-lg hover:opacity-90 cursor-pointer disabled:opacity-50"
+                  >
+                    {saving ? "Menyimpan..." : "Simpan"}
+                  </button>
                 </div>
               </form>
             </div>
@@ -127,13 +256,32 @@ export default function MeterTypesPage() {
         )}
 
         {confirmDelete && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setConfirmDelete(null)}>
-            <div className="bg-bg-card rounded-xl border border-border shadow-lg w-full max-w-xs p-5" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
+            onClick={() => setConfirmDelete(null)}
+          >
+            <div
+              className="bg-bg-card rounded-xl border border-border shadow-lg w-full max-w-xs p-5"
+              onClick={(e) => e.stopPropagation()}
+            >
               <h3 className="text-sm font-bold text-text-primary mb-2">Hapus Meter Type?</h3>
-              <p className="text-xs text-text-muted mb-4">Tipe <strong>{confirmDelete.name}</strong> ({confirmDelete.code}) akan dihapus permanen.</p>
+              <p className="text-xs text-text-muted mb-4">
+                Tipe <strong>{confirmDelete.name}</strong> ({confirmDelete.code}) akan dihapus
+                permanen.
+              </p>
               <div className="flex gap-2">
-                <button onClick={() => setConfirmDelete(null)} className="flex-1 py-2 text-xs font-semibold bg-bg-sidebar border border-border rounded-lg hover:bg-bg-hover cursor-pointer">Batal</button>
-                <button onClick={() => handleDelete(confirmDelete.id)} className="flex-1 py-2 text-xs font-semibold bg-error text-white rounded-lg hover:opacity-90 cursor-pointer">Hapus</button>
+                <button
+                  onClick={() => setConfirmDelete(null)}
+                  className="flex-1 py-2 text-xs font-semibold bg-bg-sidebar border border-border rounded-lg hover:bg-bg-hover cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  onClick={() => handleDelete(confirmDelete.id)}
+                  className="flex-1 py-2 text-xs font-semibold bg-error text-white rounded-lg hover:opacity-90 cursor-pointer"
+                >
+                  Hapus
+                </button>
               </div>
             </div>
           </div>

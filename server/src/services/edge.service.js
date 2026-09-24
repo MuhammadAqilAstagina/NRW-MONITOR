@@ -1,6 +1,7 @@
-const { edge: edgeRepository, audit: auditRepository, node: nodeRepository } = require('../repositories');
-const { NotFoundError, ValidationError, ConflictError } = require('../utils/errors');
-const { safeFloat } = require('../utils/formatters');
+import { edge as edgeRepository, node as nodeRepository } from '../repositories/index.js';
+import { NotFoundError, ValidationError, ConflictError } from '../utils/errors.js';
+import { safeFloat } from '../utils/formatters.js';
+import prisma from '../lib/prisma.js';
 
 async function getEdges(zoneId) {
   return zoneId
@@ -26,14 +27,6 @@ async function createEdge({ fromNodeId, toNodeId, label, capacity, direction, di
     roughness: safeFloat(roughness),
   }, { include: { fromNode: true, toNode: true } });
 
-  await auditRepository.log({
-    entityType: 'Edge',
-    entityId: String(edge.id),
-    action: 'CREATE',
-    newData: { fromNodeId, toNodeId, label, capacity, direction },
-    actorId: String(actorId),
-  });
-
   return edge;
 }
 
@@ -56,7 +49,7 @@ async function bulkCreateEdges(edges, actorId) {
       if (!toNode) { skipped.push({ index: i, message: `Node "${toNodeId}" not found` }); continue; }
 
       const existing = await edgeRepository.findByNodes(fromNode.id, toNode.id);
-      if (existing) { skipped.push({ index: i, message: `Edge ${fromNodeId}→${toNodeId} already exists` }); continue; }
+      if (existing) { skipped.push({ index: i, message: `Edge ${fromNodeId}\u2192${toNodeId} already exists` }); continue; }
 
       const edge = await edgeRepository.create({
         fromNodeId: fromNode.id,
@@ -76,16 +69,6 @@ async function bulkCreateEdges(edges, actorId) {
     }
   }
 
-  if (created.length > 0) {
-    await auditRepository.log({
-      entityType: 'Edge',
-      entityId: 'BULK',
-      action: 'BULK_CREATE',
-      newData: { count: created.length },
-      actorId: String(actorId || 'SYSTEM'),
-    });
-  }
-
   return { created: created.length, skipped: skipped.length, errors, edges: created };
 }
 
@@ -99,7 +82,6 @@ const TOPOLOGY_RULES = {
 };
 
 async function suggestTopology(zoneId) {
-  const prisma = require('../lib/prisma');
   const where = { deletedAt: null };
   if (zoneId) where.zoneId = Number(zoneId);
 
@@ -134,7 +116,7 @@ async function suggestTopology(zoneId) {
           suggestions.push({
             fromNodeId: from.nodeId,
             toNodeId: to.nodeId,
-            label: `${fromType} → ${toType}`,
+            label: `${fromType} \u2192 ${toType}`,
             confidence: toTypes.indexOf(toType) === 0 ? 0.9 : 0.7,
           });
         }
@@ -164,15 +146,6 @@ async function updateEdge(id, fields, actorId) {
 
   const data = buildEdgeUpdateData(fields);
   const edge = await edgeRepository.update(id, data, { include: { fromNode: true, toNode: true } });
-
-  await auditRepository.log({
-    entityType: 'Edge',
-    entityId: String(id),
-    action: 'UPDATE',
-    newData: data,
-    actorId: String(actorId),
-  });
-
   return edge;
 }
 
@@ -182,16 +155,7 @@ async function deleteEdge(id, actorId) {
   if (!existing) throw new NotFoundError('Edge', id);
 
   await edgeRepository.softDelete(id);
-
-  await auditRepository.log({
-    entityType: 'Edge',
-    entityId: String(id),
-    action: 'SOFT_DELETE',
-    oldData: { fromNodeId: existing.fromNodeId, toNodeId: existing.toNodeId },
-    actorId: String(actorId),
-  });
-
   return { message: 'Edge soft deleted' };
 }
 
-module.exports = { getEdges, createEdge, bulkCreateEdges, suggestTopology, updateEdge, deleteEdge };
+export { getEdges, createEdge, bulkCreateEdges, suggestTopology, updateEdge, deleteEdge };

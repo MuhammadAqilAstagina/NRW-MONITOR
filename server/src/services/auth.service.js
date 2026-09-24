@@ -1,7 +1,7 @@
-const crypto = require('node:crypto');
-const bcrypt = require('bcryptjs');
-const { UnauthorizedError, ValidationError, ConflictError, NotFoundError } = require('../utils/errors');
-const { user: userRepository } = require('../repositories');
+import crypto from 'node:crypto';
+import bcrypt from 'bcryptjs';
+import { UnauthorizedError, ValidationError, NotFoundError } from '../utils/errors.js';
+import { user as userRepository } from '../repositories/index.js';
 
 const SESSION_EXPIRY_DAYS = 7;
 
@@ -42,10 +42,7 @@ async function login({ username, password }, req = {}) {
   const expiresAt = new Date();
   expiresAt.setDate(expiresAt.getDate() + SESSION_EXPIRY_DAYS);
 
-  const userAgent = req.headers?.['user-agent'] || null;
-  const ipAddress = req.ip || req.connection?.remoteAddress || null;
-
-  await userRepository.createSession(user.id, sessionId, expiresAt, userAgent, ipAddress);
+  await userRepository.createSession(user.id, sessionId, expiresAt);
   await userRepository.updateLastLogin(user.id);
 
   return {
@@ -61,16 +58,11 @@ async function validateSession(sessionId) {
   const session = await userRepository.findSessionByToken(sessionId);
 
   if (!session) {
-    const revokedSession = await userRepository.findRevokedSession(sessionId);
-    if (revokedSession) {
-      await userRepository.revokeAllUserSessions(revokedSession.userId);
-      console.warn(`[SECURITY] Session reuse detected for user ${revokedSession.userId}. All sessions revoked.`);
-    }
     throw new UnauthorizedError('Session not found or expired');
   }
 
   if (!session.user.isActive) {
-    await userRepository.revokeSession(sessionId);
+    await userRepository.deleteSession(sessionId);
     throw new UnauthorizedError('Account is deactivated');
   }
 
@@ -104,7 +96,7 @@ async function changePassword(userId, { oldPassword, newPassword }) {
     lastPasswordChangeAt: new Date(),
   });
 
-  await userRepository.revokeAllUserSessions(userId);
+  await userRepository.deleteAllUserSessions(userId);
 
   const sessionId = generateSessionId();
   const expiresAt = new Date();
@@ -119,7 +111,7 @@ async function changePassword(userId, { oldPassword, newPassword }) {
 
 async function logout(sessionId) {
   if (sessionId) {
-    await userRepository.revokeSession(sessionId);
+    await userRepository.deleteSession(sessionId);
   }
   return { success: true };
 }
@@ -150,7 +142,7 @@ async function adminResetPassword(targetUserId, newPassword) {
     lastPasswordChangeAt: new Date(),
   });
 
-  await userRepository.revokeAllUserSessions(targetUserId);
+  await userRepository.deleteAllUserSessions(targetUserId);
 
   return { success: true, message: `Password for ${user.username} has been reset` };
 }
@@ -160,7 +152,7 @@ function sanitizeUser(user) {
   return safe;
 }
 
-module.exports = {
+export {
   hasRole,
   login,
   validateSession,

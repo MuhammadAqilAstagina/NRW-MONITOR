@@ -1,21 +1,20 @@
-import { Suspense, lazy } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
-import { SocketProvider } from './context/SocketContext';
-import { AuthProvider } from './context/AuthContext';
-import { ToastProvider } from './context/ToastContext';
-import { ProtectedRoute } from './components/auth';
-import Dashboard from './pages/Dashboard';
-import LoginPage from './components/auth/LoginPage';
-import ChangePasswordPage from './pages/ChangePasswordPage';
-import ErrorBoundary from './components/ui/ErrorBoundary';
+import { Suspense, lazy } from "react";
+import { Routes, Route, Navigate } from "react-router-dom";
+import { SocketProvider } from "./context/SocketContext";
+import { AuthProvider } from "./context/AuthContext";
+import { ToastProvider } from "./context/ToastContext";
+import { ThemeProvider } from "./context/ThemeContext";
+import { ProtectedRoute } from "./components/auth";
+import FlowMonitorPage from "./pages/FlowMonitorPage";
+import LoginPage from "./components/auth/LoginPage";
+import ChangePasswordPage from "./pages/ChangePasswordPage";
+import ErrorBoundary from "./components/ui/ErrorBoundary";
 
-const MonitorPage = lazy(() => import('./pages/MonitorPage'));
-const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage'));
-const MasterDataPage = lazy(() => import('./pages/MasterDataPage'));
-const NodeTypesPage = lazy(() => import('./pages/masterdata/NodeTypesPage'));
-const MeterTypesPage = lazy(() => import('./pages/masterdata/MeterTypesPage'));
-const AuditLogPage = lazy(() => import('./pages/AuditLogPage'));
-const TopologyPage = lazy(() => import('./pages/masterdata/TopologyPage'));
+const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage"));
+const MasterDataPage = lazy(() => import("./pages/MasterDataPage"));
+const NodeTypesPage = lazy(() => import("./pages/masterdata/NodeTypesPage"));
+const MeterTypesPage = lazy(() => import("./pages/masterdata/MeterTypesPage"));
+const TopologyPage = lazy(() => import("./pages/masterdata/TopologyPage"));
 
 function LoadingFallback() {
   return (
@@ -38,7 +37,7 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-        <Route path="/view" element={<MonitorPage />} />
+        <Route path="/view" element={<FlowMonitorPage mode="monitor" />} />
         <Route
           path="/dashboard/analytics"
           element={
@@ -72,14 +71,6 @@ function AppRoutes() {
           }
         />
         <Route
-          path="/dashboard/audit"
-          element={
-            <ProtectedRoute requiredRole="ADMIN">
-              <AuditLogPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
           path="/dashboard/master-data/topology"
           element={
             <ProtectedRoute requiredRole="ADMIN">
@@ -91,7 +82,7 @@ function AppRoutes() {
           path="/dashboard/*"
           element={
             <ProtectedRoute requiredRole="ADMIN">
-              <Dashboard />
+              <FlowMonitorPage mode="dashboard" />
             </ProtectedRoute>
           }
         />
@@ -105,13 +96,15 @@ function AppRoutes() {
 function App() {
   return (
     <ErrorBoundary>
-      <AuthProvider>
-        <SocketProvider>
-          <ToastProvider>
-            <AppRoutes />
-          </ToastProvider>
-        </SocketProvider>
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <SocketProvider>
+            <ToastProvider>
+              <AppRoutes />
+            </ToastProvider>
+          </SocketProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </ErrorBoundary>
   );
 }

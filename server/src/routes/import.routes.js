@@ -1,8 +1,8 @@
-const express = require("express");
-const multer = require("multer");
-const { parse } = require("csv-parse");
-const { authenticate, requireRole } = require("../middleware/auth");
-const prisma = require("../lib/prisma");
+import express from "express";
+import multer from "multer";
+import { parse } from "csv-parse";
+import { authenticate, requireRole } from "../middleware/auth.js";
+import prisma from "../lib/prisma.js";
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 1024 * 1024 } });
@@ -22,18 +22,9 @@ async function parseCsv(buffer) {
   return records;
 }
 
-const NODE_TYPE_MAP = {
-  'SRC':  'SRC',
-  'PS':   'PS',
-  'RES':  'RES',
-  'DIST': 'IRS',
-  'DMA':  'DMA',
-  'DMZ':  'DMZ',
-};
-
-function detectTypeFromPrefix(nodeId) {
+ function detectTypeFromPrefix(nodeId) {
   const prefix = nodeId.split('-')[0];
-  return NODE_TYPE_MAP[prefix] || 'DMA';
+  return prefix === 'DIST' ? 'IRS' : prefix;
 }
 
 function isSimulationFormat(records) {
@@ -63,7 +54,7 @@ function validateHeaders(records) {
   return missing;
 }
 
-async function createNodeFromRow(row, rowIndex, simulation) {
+async function createNodeFromRow(row, simulation) {
   if (!row.nodeId) {
     return { error: "nodeId wajib diisi" };
   }
@@ -98,29 +89,23 @@ async function createNodeFromRow(row, rowIndex, simulation) {
     });
   }
 
-  const nodeData = {
+   const nodeData = {
     nodeId: row.nodeId,
     name,
     typeId: nodeType.id,
     zoneId: zone?.id || null,
     sr: row.sr ? Number.parseInt(row.sr) : null,
-    flowMeter: row.flowMeter ? Number.parseFloat(row.flowMeter) : null,
+    maxFlowMeter: row.maxFlowMeter ? Number.parseFloat(row.maxFlowMeter) : null,
     scadaCode: row.scadaCode || null,
-    dataMode: ["AUTO", "HYBRID", "MANUAL"].includes(row.dataMode) ? row.dataMode : "AUTO",
   };
 
-  const node = await prisma.node.create({ data: nodeData });
+  if (row.meterType) {
+    const mt = await prisma.meterType.findFirst({ where: { code: row.meterType, deletedAt: null } });
+    if (!mt) return { error: `Tipe meter "${row.meterType}" tidak ditemukan` };
+    nodeData.meterTypeId = mt.id;
+  }
 
-  const deviceId = `SENSOR-${node.nodeId}-${Date.now()}`;
-  await prisma.sensorDevice.create({
-    data: {
-      deviceId,
-      nodeId: node.id,
-      sensorType: 'FLOW_PRESSURE',
-      protocol: 'MQTT',
-      isActive: true,
-    },
-  });
+  const node = await prisma.node.create({ data: nodeData });
 
   return { created: true };
 }
@@ -153,7 +138,7 @@ router.post("/nodes", authenticate, requireRole("ADMIN"), upload.single("file"),
 
   for (let i = 0; i < records.length; i++) {
     try {
-      const result = await createNodeFromRow(records[i], i + 2, simulation);
+      const result = await createNodeFromRow(records[i], simulation);
       if (result.error) {
         errors.push({ row: i + 2, message: result.error });
         skipped++;
@@ -183,9 +168,8 @@ router.post("/nodes", authenticate, requireRole("ADMIN"), upload.single("file"),
       skipped,
       errors: errors.slice(0, 50),
       format: simulation ? "simulation" : "standard",
-      sensorDevicesCreated: created,
     },
   });
 });
 
-module.exports = router;
+export default router;

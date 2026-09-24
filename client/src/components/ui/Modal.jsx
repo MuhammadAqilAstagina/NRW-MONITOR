@@ -1,17 +1,25 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef } from "react";
 
-export default function Modal({ isOpen, onClose, title, subtitle, children, width = 'md', className = '' }) {
+export default function Modal({
+  isOpen,
+  onClose,
+  title,
+  subtitle,
+  children,
+  width = "md",
+  className = "",
+}) {
   const dialogRef = useRef(null);
 
   useEffect(() => {
     if (!isOpen) return;
 
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
+      if (e.key === "Escape") {
         onClose();
         return;
       }
-      if (e.key === 'Tab' && dialogRef.current) {
+      if (e.key === "Tab" && dialogRef.current) {
         const focusable = dialogRef.current.querySelectorAll(
           'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
         );
@@ -19,21 +27,29 @@ export default function Modal({ isOpen, onClose, title, subtitle, children, widt
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
         if (e.shiftKey) {
-          if (document.activeElement === first) { e.preventDefault(); last.focus(); }
+          if (document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          }
         } else {
-          if (document.activeElement === last) { e.preventDefault(); first.focus(); }
+          if (document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
         }
       }
     };
 
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown);
     const timer = setTimeout(() => {
-      const first = dialogRef.current?.querySelector('input, button, [tabindex]:not([tabindex="-1"])');
+      const first = dialogRef.current?.querySelector(
+        'input, button, [tabindex]:not([tabindex="-1"])'
+      );
       if (first) first.focus();
     }, 50);
 
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener("keydown", handleKeyDown);
       clearTimeout(timer);
     };
   }, [isOpen, onClose]);
@@ -41,10 +57,10 @@ export default function Modal({ isOpen, onClose, title, subtitle, children, widt
   if (!isOpen) return null;
 
   const widths = {
-    sm: 'max-w-md',
-    md: 'max-w-lg',
-    lg: 'max-w-2xl',
-    xl: 'max-w-4xl',
+    sm: "max-w-md",
+    md: "max-w-lg",
+    lg: "max-w-2xl",
+    xl: "max-w-4xl",
   };
 
   return (
@@ -72,9 +88,7 @@ export default function Modal({ isOpen, onClose, title, subtitle, children, widt
             </button>
           </div>
         )}
-        <div className="p-5 max-h-[70vh] overflow-y-auto">
-          {children}
-        </div>
+        <div className="p-5 max-h-[70vh] overflow-y-auto">{children}</div>
       </div>
     </div>
   );

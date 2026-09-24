@@ -1,8 +1,7 @@
-const { node: nodeRepository, zone: zoneRepository, edge: edgeRepository, reading: readingRepository } = require('../repositories');
-const { audit: auditRepository } = require('../repositories');
-const prisma = require('../lib/prisma');
-const { AppError, NotFoundError, ValidationError, ConflictError } = require('../utils/errors');
-const { safeFloat } = require('../utils/formatters');
+import { node as nodeRepository, zone as zoneRepository } from '../repositories/index.js';
+import prisma from '../lib/prisma.js';
+import { NotFoundError, ValidationError, ConflictError } from '../utils/errors.js';
+import { safeFloat } from '../utils/formatters.js';
 
 async function getNodes(zoneId = null, options = {}) {
   const where = zoneId ? { zoneId: Number(zoneId) } : {};
@@ -15,75 +14,45 @@ async function getNodeById(id) {
   return node;
 }
 
-async function createNode(data, actorId) {
-  const { nodeId, name, typeId, meterTypeId, meterTypeValue, zoneId, location, description, sr, flowMeter, scadaCode, posX, posY, dataMode } = data;
-
+async function createNode(data) {
+   const { nodeId, name, typeId, meterTypeId, meterTypeValue, zoneId, location, description, sr, maxFlowMeter, scadaCode, posX, posY } = data;
   if (!nodeId || !name) throw new ValidationError('nodeId & name required');
   if (!typeId) throw new ValidationError('typeId required');
-  if (dataMode && !['AUTO', 'HYBRID', 'MANUAL'].includes(dataMode)) throw new ValidationError('dataMode must be AUTO, HYBRID, or MANUAL');
-
   const existingNodeId = await nodeRepository.findByNodeId(nodeId);
   if (existingNodeId) throw new ConflictError('Node ID already exists');
-
   if (zoneId) {
     const zone = await zoneRepository.findById(zoneId);
     if (!zone) throw new NotFoundError('Zone', zoneId);
   }
-
   if (meterTypeId) {
     const meterType = await prisma.meterType.findUnique({ where: { id: Number(meterTypeId) } });
     if (!meterType) throw new NotFoundError('MeterType', meterTypeId);
   }
-
   const node = await prisma.$transaction(async (tx) => {
     const created = await tx.node.create({
       data: {
-        nodeId,
-        name,
-        typeId: Number(typeId),
+        nodeId, name, typeId: Number(typeId),
         meterTypeId: meterTypeId ? Number(meterTypeId) : null,
         meterTypeValue: safeFloat(meterTypeValue),
         zoneId: zoneId ? Number(zoneId) : null,
-        location: location || null,
-        description: description || null,
-        sr: safeFloat(sr),
-        flowMeter: safeFloat(flowMeter),
+        location: location || null, description: description || null,
+         sr: safeFloat(sr), maxFlowMeter: safeFloat(maxFlowMeter),
         scadaCode: scadaCode || null,
-        posX: safeFloat(posX) || 0,
-        posY: safeFloat(posY) || 0,
-        dataMode: dataMode || 'AUTO',
+        posX: safeFloat(posX) || 0, posY: safeFloat(posY) || 0,
       },
       include: { type: true, meterType: true, zone: true },
     });
-
     const now = new Date();
     await tx.reading.create({
-      data: {
-        nodeId: created.id,
-        periodStart: now,
-        periodEnd: now,
-        produksi: 0,
-        distribusi: 0,
-        billed: 0,
-      },
+      data: { nodeId: created.id, periodStart: now, periodEnd: now, produksi: 0, distribusi: 0, billed: 0 },
     });
-
     return created;
   });
-
-  await auditRepository.log({
-    entityType: 'Node',
-    entityId: String(node.id),
-    action: 'CREATE',
-    newData: { nodeId, name, typeId, zoneId },
-    actorId: String(actorId || 'SYSTEM'),
-  });
-
   return node;
 }
 
 function buildNodeUpdateData(data) {
-  const { nodeId, name, typeId, meterTypeId, meterTypeValue, zoneId, location, description, sr, flowMeter, scadaCode, dataMode } = data;
+   const { nodeId, name, typeId, meterTypeId, meterTypeValue, zoneId, location, description, sr, maxFlowMeter, scadaCode, currentFlowRate, currentPressure } = data;
   const updateData = {};
   if (nodeId !== undefined) updateData.nodeId = nodeId;
   if (name !== undefined) updateData.name = name;
@@ -94,18 +63,17 @@ function buildNodeUpdateData(data) {
   if (location !== undefined) updateData.location = location;
   if (description !== undefined) updateData.description = description;
   if (sr !== undefined) updateData.sr = safeFloat(sr);
-  if (flowMeter !== undefined) updateData.flowMeter = safeFloat(flowMeter);
+   if (maxFlowMeter !== undefined) updateData.maxFlowMeter = safeFloat(maxFlowMeter);
   if (scadaCode !== undefined) updateData.scadaCode = scadaCode || null;
-  if (dataMode !== undefined) updateData.dataMode = dataMode;
+  if (currentFlowRate !== undefined) updateData.currentFlowRate = safeFloat(currentFlowRate);
+  if (currentPressure !== undefined) updateData.currentPressure = safeFloat(currentPressure);
   return updateData;
 }
 
-async function updateNode(id, data, actorId) {
+async function updateNode(id, data) {
   const existing = await nodeRepository.findById(id);
   if (!existing) throw new NotFoundError('Node', id);
-
-  const { nodeId, dataMode } = data;
-
+  const { nodeId } = data;
   if (nodeId !== undefined) {
     if (!nodeId) throw new ValidationError('nodeId cannot be empty');
     const existingNodeId = await nodeRepository.findByNodeId(nodeId);
@@ -113,171 +81,81 @@ async function updateNode(id, data, actorId) {
       throw new ConflictError('Node ID already exists');
     }
   }
-  if (dataMode !== undefined && !['AUTO', 'HYBRID', 'MANUAL'].includes(dataMode)) {
-    throw new ValidationError('dataMode must be AUTO, HYBRID, or MANUAL');
-  }
-
   const updateData = buildNodeUpdateData(data);
-
-  const node = await nodeRepository.update(id, updateData, {
-    include: { type: true, meterType: true, zone: true },
-  });
-
-  await auditRepository.log({
-    entityType: 'Node',
-    entityId: String(id),
-    action: 'UPDATE',
-    oldData: { nodeId: existing.nodeId, name: existing.name },
-    newData: updateData,
-    actorId: String(actorId || 'SYSTEM'),
-  });
-
+  const node = await nodeRepository.update(id, updateData, { include: { type: true, meterType: true, zone: true } });
   return node;
 }
 
-async function softDeleteNode(id, actorId) {
+async function softDeleteNode(id) {
   const existing = await nodeRepository.findById(id);
   if (!existing) throw new NotFoundError('Node', id);
-
   await nodeRepository.transaction(async (tx) => {
     await tx.reading.deleteMany({ where: { nodeId: Number(id) } });
-    await tx.telemetryLog.deleteMany({ where: { nodeId: Number(id) } });
     await tx.edge.updateMany({ where: { OR: [{ fromNodeId: Number(id) }, { toNodeId: Number(id) }] }, data: { deletedAt: new Date() } });
     await tx.node.update({ where: { id: Number(id) }, data: { deletedAt: new Date() } });
   });
-
-  await auditRepository.log({
-    entityType: 'Node',
-    entityId: String(id),
-    action: 'SOFT_DELETE',
-    oldData: { nodeId: existing.nodeId, name: existing.name },
-    actorId: String(actorId || 'SYSTEM'),
-  });
-
   return { message: 'Node soft deleted', zoneId: existing.zoneId };
 }
 
-async function lockNode(id, locked, reason, actorId) {
-  const node = await nodeRepository.findById(id);
-  if (!node) throw new NotFoundError('Node', id);
-
-  const updated = await nodeRepository.updateLockStatus(id, locked, reason, actorId);
-
-  await auditRepository.log({
-    entityType: 'Node',
-    entityId: String(id),
-    action: locked ? 'LOCK' : 'UNLOCK',
-    oldData: { is_locked: node.is_locked },
-    newData: { is_locked: locked, reason },
-    actorId: String(actorId || 'SYSTEM'),
+async function hardDeleteNode(id) {
+  id = Number(id);
+  const existing = await prisma.node.findUnique({ where: { id } });
+  if (!existing) throw new NotFoundError('Node', id);
+  if (!existing.deletedAt) throw new ValidationError('Node must be soft-deleted first');
+  await prisma.$transaction(async (tx) => {
+    await tx.reading.deleteMany({ where: { nodeId: id } });
+    await tx.edge.deleteMany({ where: { OR: [{ fromNodeId: id }, { toNodeId: id }], deletedAt: { not: null } } });
+    await tx.node.delete({ where: { id } });
   });
-
-  return updated;
+  return { message: 'Node permanently deleted', zoneId: existing.zoneId };
 }
 
-async function updatePosition(id, posX, posY, actorId) {
-  const node = await nodeRepository.findById(id);
-  if (!node) throw new NotFoundError('Node', id);
-
-  const updated = await nodeRepository.updatePosition(id, posX, posY);
-
-  await auditRepository.log({
-    entityType: 'Node',
-    entityId: String(id),
-    action: 'POSITION_UPDATE',
-    oldData: { posX: node.posX, posY: node.posY },
-    newData: { posX: Number(posX), posY: Number(posY) },
-    actorId: String(actorId || 'SYSTEM'),
+async function hardDeleteAllSoftDeleted() {
+  const ids = (await prisma.node.findMany({ where: { deletedAt: { not: null } }, select: { id: true } })).map(n => n.id);
+  if (ids.length === 0) return { deleted: 0 };
+  await prisma.$transaction(async (tx) => {
+    await tx.reading.deleteMany({ where: { nodeId: { in: ids } } });
+    await tx.edge.deleteMany({ where: { OR: [{ fromNodeId: { in: ids } }, { toNodeId: { in: ids } }], deletedAt: { not: null } } });
+    await tx.node.deleteMany({ where: { id: { in: ids } } });
   });
-
-  return updated;
+  return { deleted: ids.length };
 }
 
-async function updatePositions(positions, actorId) {
+async function updatePosition(id, posX, posY) {
+  const node = await nodeRepository.findById(id);
+  if (!node) throw new NotFoundError('Node', id);
+  return nodeRepository.updatePosition(id, posX, posY);
+}
+
+async function updatePositions(positions) {
   if (!Array.isArray(positions) || positions.length === 0) throw new ValidationError('positions array required');
-
   const validPositions = positions.filter((p) => p.id && p.posX !== undefined && p.posY !== undefined);
   if (validPositions.length === 0) throw new ValidationError('No valid positions provided');
-
-  const updated = await nodeRepository.updatePositions(validPositions);
-
-  await auditRepository.log({
-    entityType: 'Node',
-    entityId: 'BATCH',
-    action: 'POSITION_UPDATE',
-    newData: { count: validPositions.length },
-    actorId: String(actorId || 'SYSTEM'),
-  });
-
-  return updated;
+  return nodeRepository.updatePositions(validPositions);
 }
 
-async function updateScadaCode(id, scadaCode, actorId) {
+async function updateScadaCode(id, scadaCode) {
   const node = await nodeRepository.findById(id);
   if (!node) throw new NotFoundError('Node', id);
-
-  const updated = await nodeRepository.updateScadaCode(id, scadaCode);
-
-  await auditRepository.log({
-    entityType: 'Node',
-    entityId: String(id),
-    action: 'SCADA_CODE_UPDATE',
-    oldData: { scadaCode: node.scadaCode },
-    newData: { scadaCode },
-    actorId: String(actorId || 'SYSTEM'),
-  });
-
-  return updated;
+  return nodeRepository.updateScadaCode(id, scadaCode);
 }
 
-async function refreshNode(id, actorId) {
+async function setNodeStatus(id, status) {
   const node = await nodeRepository.findById(id);
   if (!node) throw new NotFoundError('Node', id);
-
-  const updated = await nodeRepository.updatePumpStatus(id, 'ON');
-
-  await auditRepository.log({
-    entityType: 'Node',
-    entityId: String(id),
-    action: 'REFRESH',
-    oldData: { pumpStatus: node.pumpStatus },
-    newData: { pumpStatus: 'ON' },
-    actorId: String(actorId || 'SYSTEM'),
-  });
-
-  return updated;
+  const VALID_STATUSES = ['ONLINE', 'OFFLINE', 'ERROR', 'LOCKED'];
+  if (!VALID_STATUSES.includes(status)) throw new ValidationError(`Status must be one of: ${VALID_STATUSES.join(', ')}`);
+  const updateData = { status, lastDataAt: new Date() };
+  return nodeRepository.update(id, updateData, { include: { type: true, meterType: true, zone: true } });
 }
 
-async function refreshOfflineNodes(actorId) {
-  const result = await prisma.node.updateMany({
-    where: { pumpStatus: { in: ['OFFLINE', 'ERROR'] } },
-    data: { pumpStatus: 'ON' },
-  });
-
-  if (result.count > 0) {
-    await auditRepository.log({
-      entityType: 'Node',
-      entityId: 'BATCH',
-      action: 'REFRESH',
-      oldData: { pumpStatus: 'OFFLINE/ERROR' },
-      newData: { pumpStatus: 'ON', count: result.count },
-      actorId: String(actorId || 'SYSTEM'),
-    });
-  }
-
-  return { count: result.count };
+async function lockNode(id) {
+  const node = await nodeRepository.findById(id);
+  if (!node) throw new NotFoundError('Node', id);
+  return nodeRepository.update(id, { isLocked: !node.isLocked }, { include: { type: true, meterType: true, zone: true } });
 }
 
-module.exports = {
-  getNodes,
-  getNodeById,
-  createNode,
-  updateNode,
-  softDeleteNode,
-  lockNode,
-  updatePosition,
-  updatePositions,
-  updateScadaCode,
-  refreshNode,
-  refreshOfflineNodes,
+export {
+  getNodes, getNodeById, createNode, updateNode, softDeleteNode, hardDeleteNode, hardDeleteAllSoftDeleted,
+  updatePosition, updatePositions, updateScadaCode, setNodeStatus, lockNode,
 };

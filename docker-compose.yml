@@ -34,41 +34,41 @@ services:
     networks:
       - nrw-network
 
-  mosquitto:
-    image: eclipse-mosquitto:2
-    container_name: nrw-mosquitto
-    ports:
-      - "1883:1883"
-      - "9001:9001"
-    volumes:
-      - ./mosquitto/config:/mosquitto/config
-      - mosquitto_data:/mosquitto/data
-      - mosquitto_log:/mosquitto/log
-    networks:
-      - nrw-network
+  # mosquitto:
+  #   image: eclipse-mosquitto:2
+  #   container_name: nrw-mosquitto
+  #   ports:
+  #     - "1883:1883"
+  #     - "9001:9001"
+  #   volumes:
+  #     - ./mosquitto/config:/mosquitto/config
+  #     - mosquitto_data:/mosquitto/data
+  #     - mosquitto_log:/mosquitto/log
+  #   networks:
+  #     - nrw-network
 
-  nodered:
-    image: nodered/node-red:latest
-    container_name: node-red
-    restart: unless-stopped
-    ports:
-      - "1880:1880"
-    volumes:
-      - node-red-data:/data
-      - ./server/data:/data/simulation-data:ro
-    environment:
-      - MQTT_BROKER=mqtt://mosquitto:1883
-    depends_on:
-      - mosquitto
-    networks:
-      - nrw-network
+  # nodered:
+  #   image: nodered/node-red:latest
+  #   container_name: node-red
+  #   restart: unless-stopped
+  #   ports:
+  #     - "1880:1880"
+  #   volumes:
+  #     - node-red-data:/data
+  #     - ./server/data:/data/simulation-data:ro
+  #   environment:
+  #     - MQTT_BROKER=mqtt://mosquitto:1883
+  #   depends_on:
+  #     - mosquitto
+  #   networks:
+  #     - nrw-network
 
 volumes:
   mysql_data:
   redis_data:
-  mosquitto_data:
-  mosquitto_log:
-  node-red-data:
+  # mosquitto_data:
+  # mosquitto_log:
+  # node-red-data:
 
 networks:
   nrw-network:

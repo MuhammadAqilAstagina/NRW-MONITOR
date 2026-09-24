@@ -1,7 +1,8 @@
-const express = require('express');
+import express from 'express';
+import { authenticate, requireRole } from '../middleware/auth.js';
+import { validateEntity, getDataQualitySummary } from '../services/validation.service.js';
+
 const router = express.Router();
-const { authenticate, requireRole } = require('../middleware/auth');
-const { validateEntity, getDataQualitySummary } = require('../services/validation.service');
 
 router.post('/check', authenticate, requireRole('ADMIN'), async (req, res) => {
   try {
@@ -25,4 +26,4 @@ router.get('/data-quality/summary', authenticate, requireRole('ADMIN'), async (r
   }
 });
 
-module.exports = router;
+export default router;

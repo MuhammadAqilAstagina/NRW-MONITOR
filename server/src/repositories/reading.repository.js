@@ -1,6 +1,6 @@
-const BaseRepository = require('./base.repository');
-const prisma = require('../lib/prisma');
-const { safeFloat } = require('../utils/formatters');
+import BaseRepository from './base.repository.js';
+import prisma from '../lib/prisma.js';
+import { safeFloat } from '../utils/formatters.js';
 
 class ReadingRepository extends BaseRepository {
   constructor() {
@@ -41,4 +41,4 @@ class ReadingRepository extends BaseRepository {
   }
 }
 
-module.exports = new ReadingRepository();
+export default new ReadingRepository();

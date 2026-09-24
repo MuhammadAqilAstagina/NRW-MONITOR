@@ -1,4 +1,4 @@
-import MasterDataHub from '../components/masterdata/MasterDataHub';
+import MasterDataHub from "../components/masterdata/MasterDataHub";
 
 export default function MasterDataPage() {
   return <MasterDataHub />;

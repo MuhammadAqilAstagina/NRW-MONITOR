@@ -1,11 +1,12 @@
-const express = require('express');
+import express from 'express';
+import { apiResponse } from '../utils/formatters.js';
+import { node as nodeService } from '../services/index.js';
+import { requireRole, getActorId } from '../middleware/auth.js';
+import { handleError } from '../middleware/errorHandler.js';
+import { cacheGet, cacheSet, cacheDel, cacheDelPattern, CACHE_TTL, CACHE_KEYS } from '../lib/redis.js';
+import { ValidationError } from '../utils/errors.js';
+
 const router = express.Router();
-const { apiResponse } = require('../utils/formatters');
-const { node: nodeService } = require('../services');
-const { requireRole, getActorId } = require('../middleware/auth');
-const { handleError } = require('../middleware/errorHandler');
-const { cacheGet, cacheSet, cacheDel, cacheDelPattern, CACHE_TTL, CACHE_KEYS } = require('../lib/redis');
-const { ValidationError } = require('../utils/errors');
 
 router.get('/', async (req, res) => {
   try {
@@ -95,15 +96,19 @@ router.delete('/:id', requireRole('ADMIN'), async (req, res) => {
   }
 });
 
-router.put('/:id/lock', requireRole('ADMIN'), async (req, res) => {
+router.delete('/:id/hard', requireRole('ADMIN'), async (req, res) => {
   try {
-    const actorId = getActorId(req);
-    const { locked, reason } = req.body;
-    if (locked === undefined) throw new ValidationError('locked field is required');
-    const node = await nodeService.lockNode(req.params.id, Boolean(locked), reason, actorId);
+    const result = await nodeService.hardDeleteNode(req.params.id);
+    await cacheDelPattern('nodes:*');
+    await cacheDelPattern('edges:*');
+    await cacheDelPattern('totals:*');
     const io = req.app.get('io');
-    if (io && node.zoneId) io.to('zone:' + node.zoneId).emit('node:locked', { id: Number(req.params.id), locked: Boolean(locked), reason });
-    apiResponse(res, { data: node });
+    if (io) {
+      const payload = { id: Number(req.params.id) };
+      if (result.zoneId) io.to('zone:' + result.zoneId).emit('node:deleted', payload);
+      else io.emit('node:deleted', payload);
+    }
+    apiResponse(res, { data: result });
   } catch (error) {
     handleError(res, error);
   }
@@ -147,28 +152,39 @@ router.put('/:id/scada-code', requireRole('ADMIN'), async (req, res) => {
   }
 });
 
-router.post('/refresh-offline', requireRole('ADMIN'), async (req, res) => {
+router.put('/:id/status', requireRole('ADMIN'), async (req, res) => {
   try {
-    const actorId = getActorId(req);
-    const result = await nodeService.refreshOfflineNodes(actorId);
-    const io = req.app.get('io');
-    if (io) io.emit('nodes:refreshed', { count: result.count });
-    apiResponse(res, { data: result });
-  } catch (error) {
-    handleError(res, error);
-  }
-});
+    const { status } = req.body;
+    if (!status) throw new ValidationError('status required');
+    const node = await nodeService.setNodeStatus(req.params.id, status);
 
-router.post('/:id/refresh', requireRole('ADMIN'), async (req, res) => {
-  try {
-    const actorId = getActorId(req);
-    const node = await nodeService.refreshNode(req.params.id, actorId);
+    await cacheDelPattern('nodes:*');
+    await cacheDelPattern('totals:*');
+
     const io = req.app.get('io');
-    if (io && node.zoneId) io.to('zone:' + node.zoneId).emit('node:refreshed', { id: node.id, pumpStatus: 'ON' });
+    if (io && node.zoneId) {
+      io.to('zone:' + node.zoneId).emit('status:update', { nodeId: node.nodeId, status: node.status, isLocked: node.isLocked, currentFlowRate: node.currentFlowRate, lastDataAt: node.lastDataAt?.toISOString() || null });
+    }
     apiResponse(res, { data: node });
   } catch (error) {
     handleError(res, error);
   }
 });
 
-module.exports = router;
+router.put('/:id/lock', requireRole('ADMIN'), async (req, res) => {
+  try {
+    const node = await nodeService.lockNode(req.params.id);
+
+    await cacheDelPattern('nodes:*');
+
+    const io = req.app.get('io');
+    if (io && node.zoneId) {
+      io.to('zone:' + node.zoneId).emit('status:update', { nodeId: node.nodeId, status: node.status, isLocked: node.isLocked, currentFlowRate: node.currentFlowRate, lastDataAt: node.lastDataAt?.toISOString() || null });
+    }
+    apiResponse(res, { data: node });
+  } catch (error) {
+    handleError(res, error);
+  }
+});
+
+export default router;

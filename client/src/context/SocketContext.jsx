@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
-import { io } from 'socket.io-client';
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
+import { io } from "socket.io-client";
 
 const SocketContext = createContext(null);
 const SocketConnectionContext = createContext(null);
@@ -10,14 +10,14 @@ export function SocketProvider({ children }) {
 
   useEffect(() => {
     const newSocket = io(window.location.origin, {
-      transports: ['websocket', 'polling'],
+      transports: ["websocket", "polling"],
       autoConnect: true,
     });
 
-    newSocket.on('connect', () => {
+    newSocket.on("connect", () => {
       setConnected(true);
     });
-    newSocket.on('disconnect', () => {
+    newSocket.on("disconnect", () => {
       setConnected(false);
     });
 
@@ -32,14 +32,14 @@ export function SocketProvider({ children }) {
 
   const joinZone = useCallback(
     (zoneId) => {
-      socket?.emit('join:zone', zoneId);
+      socket?.emit("join:zone", zoneId);
     },
     [socket]
   );
 
   const leaveZone = useCallback(
     (zoneId) => {
-      socket?.emit('leave:zone', zoneId);
+      socket?.emit("leave:zone", zoneId);
     },
     [socket]
   );
@@ -64,10 +64,7 @@ export function SocketProvider({ children }) {
     [socket, joinZone, leaveZone, on, off]
   );
 
-  const connectionValue = useMemo(
-    () => ({ connected }),
-    [connected]
-  );
+  const connectionValue = useMemo(() => ({ connected }), [connected]);
 
   return (
     <SocketContext.Provider value={value}>
@@ -81,6 +78,6 @@ export function SocketProvider({ children }) {
 export function useSocketContext() {
   const ctx = useContext(SocketContext);
   const connCtx = useContext(SocketConnectionContext);
-  if (!ctx) throw new Error('useSocketContext must be used within SocketProvider');
+  if (!ctx) throw new Error("useSocketContext must be used within SocketProvider");
   return { ...ctx, connected: connCtx?.connected ?? false };
 }

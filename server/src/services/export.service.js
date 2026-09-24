@@ -1,5 +1,5 @@
-const ExcelJS = require('exceljs');
-const { node: nodeRepository } = require('../repositories');
+import ExcelJS from 'exceljs';
+import { node as nodeRepository, nrwCalculation as nrwRepo, zone as zoneRepo } from '../repositories/index.js';
 
 async function exportReadingsToCsv(zoneId) {
   const where = { deletedAt: null, isActive: true };
@@ -48,7 +48,6 @@ async function exportReadingsToCsv(zoneId) {
 }
 
 async function exportNrwHistoryToExcel(zoneId) {
-  const { nrwCalculation: nrwRepo } = require('../repositories');
   const where = {};
   if (zoneId) where.zoneId = Number(zoneId);
 
@@ -103,11 +102,10 @@ async function exportNrwHistoryToExcel(zoneId) {
 }
 
 async function exportNodesToCsv(zoneId) {
-  const { node: nodeRepo, zone: zoneRepo } = require('../repositories');
   const where = { deletedAt: null, isActive: true };
   if (zoneId) where.zoneId = Number(zoneId);
 
-  const nodes = await nodeRepo.findMany({
+  const nodes = await nodeRepository.findMany({
     where,
     include: {
       type: { select: { name: true } },
@@ -118,7 +116,7 @@ async function exportNodesToCsv(zoneId) {
     orderBy: { id: 'asc' },
   });
 
-  const headers = ['Node ID', 'Nama', 'Tipe', 'Meter Type', 'Zona', 'SR', 'Flow Meter', 'SCADA Code', 'Data Mode', 'Produksi', 'Distribusi', 'Pemakaian', 'NRW', 'Status'];
+  const headers = ['Node ID', 'Nama', 'Tipe', 'Meter Type', 'Zona', 'SR', 'Flow Meter', 'SCADA Code', 'Produksi', 'Distribusi', 'Pemakaian', 'NRW'];
   const rows = nodes.map((n) => [
     n.nodeId,
     n.name,
@@ -126,14 +124,12 @@ async function exportNodesToCsv(zoneId) {
     n.meterType?.name || '',
     n.zone?.name || '',
     n.sr || '',
-    n.flowMeter || '',
+    n.maxFlowMeter || '',
     n.scadaCode || '',
-    n.dataMode || '',
     n.reading?.produksi || '',
     n.reading?.distribusi || '',
     n.reading?.pemakaian || '',
     n.reading?.nrw || '',
-    n.is_locked ? 'Locked' : 'Active',
   ]);
 
   const csvRows = [headers, ...rows];
@@ -141,26 +137,19 @@ async function exportNodesToCsv(zoneId) {
 }
 
 async function exportZonesToCsv() {
-  const { zone: zoneRepo } = require('../repositories');
-  const zones = await zoneRepo.findAllWithConfig({}, { include: { dmaConfig: true, _count: { select: { nodes: true } } } });
+  const zones = await zoneRepo.findAllWithConfig({}, { include: { _count: { select: { nodes: true } } } });
 
-  const headers = ['Kode', 'Nama', 'Deskripsi', 'Total Nodes', 'Target NRW %', 'Min Pressure', 'Max Pressure', 'Alert Flow Min', 'Alert Flow Max', 'Alert Pressure Min', 'Alert Pressure Max'];
+  const headers = ['Kode', 'Nama', 'Deskripsi', 'Total Nodes', 'Target NRW %'];
   const rows = zones.map((z) => [
     z.code,
     z.name,
     z.description || '',
     z._count?.nodes || 0,
-    z.dmaConfig?.targetNRW || '',
-    z.dmaConfig?.minPressure || '',
-    z.dmaConfig?.maxPressure || '',
-    z.dmaConfig?.alertFlowMin || '',
-    z.dmaConfig?.alertFlowMax || '',
-    z.dmaConfig?.alertPressureMin || '',
-    z.dmaConfig?.alertPressureMax || '',
+    z.targetNRW || '',
   ]);
 
   const csvRows = [headers, ...rows];
   return csvRows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
 }
 
-module.exports = { exportReadingsToCsv, exportNrwHistoryToExcel, exportNodesToCsv, exportZonesToCsv };
+export { exportReadingsToCsv, exportNrwHistoryToExcel, exportNodesToCsv, exportZonesToCsv };

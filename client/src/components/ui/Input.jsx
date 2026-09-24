@@ -1,4 +1,4 @@
-export function Input({ label, required, error, className = '', ...props }) {
+export function Input({ label, required, error, className = "", ...props }) {
   return (
     <div className={className}>
       {label && (
@@ -7,16 +7,13 @@ export function Input({ label, required, error, className = '', ...props }) {
           {required && <span className="text-error text-[11px]">*</span>}
         </div>
       )}
-      <input
-        className={`input-base ${error ? 'input-base-error' : ''}`}
-        {...props}
-      />
+      <input className={`input-base ${error ? "input-base-error" : ""}`} {...props} />
       {error && <span className="text-[11px] text-error mt-1 block">{error}</span>}
     </div>
   );
 }
 
-export function Select({ label, required, error, children, className = '', ...props }) {
+export function Select({ label, required, error, children, className = "", ...props }) {
   return (
     <div className={className}>
       {label && (
@@ -25,10 +22,7 @@ export function Select({ label, required, error, children, className = '', ...pr
           {required && <span className="text-error text-[11px]">*</span>}
         </div>
       )}
-      <select
-        className={`input-base ${error ? 'input-base-error' : ''}`}
-        {...props}
-      >
+      <select className={`input-base ${error ? "input-base-error" : ""}`} {...props}>
         {children}
       </select>
       {error && <span className="text-[11px] text-error mt-1 block">{error}</span>}
@@ -36,7 +30,7 @@ export function Select({ label, required, error, children, className = '', ...pr
   );
 }
 
-export function Textarea({ label, required, error, className = '', ...props }) {
+export function Textarea({ label, required, error, className = "", ...props }) {
   return (
     <div className={className}>
       {label && (
@@ -46,7 +40,7 @@ export function Textarea({ label, required, error, className = '', ...props }) {
         </div>
       )}
       <textarea
-        className={`input-base resize-vertical ${error ? 'input-base-error' : ''}`}
+        className={`input-base resize-vertical ${error ? "input-base-error" : ""}`}
         {...props}
       />
       {error && <span className="text-[11px] text-error mt-1 block">{error}</span>}
@@ -54,10 +48,8 @@ export function Textarea({ label, required, error, className = '', ...props }) {
   );
 }
 
-export function Label({ children, className = '' }) {
+export function Label({ children, className = "" }) {
   return (
-    <div className={`text-[10px] font-semibold text-text-muted mb-1 ${className}`}>
-      {children}
-    </div>
+    <div className={`text-[10px] font-semibold text-text-muted mb-1 ${className}`}>{children}</div>
   );
 }

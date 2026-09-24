@@ -1,10 +1,11 @@
-const express = require('express');
+import express from 'express';
+import { apiResponse } from '../utils/formatters.js';
+import { edge as edgeService } from '../services/index.js';
+import { requireRole, getActorId } from '../middleware/auth.js';
+import { handleError } from '../middleware/errorHandler.js';
+import { cacheGet, cacheSet, cacheDelPattern, CACHE_TTL, CACHE_KEYS } from '../lib/redis.js';
+
 const router = express.Router();
-const { apiResponse } = require('../utils/formatters');
-const { edge: edgeService } = require('../services');
-const { requireRole, getActorId } = require('../middleware/auth');
-const { handleError } = require('../middleware/errorHandler');
-const { cacheGet, cacheSet, cacheDelPattern, CACHE_TTL, CACHE_KEYS } = require('../lib/redis');
 
 router.get('/', async (req, res) => {
   try {
@@ -110,4 +111,4 @@ router.delete('/:id', requireRole('ADMIN'), async (req, res) => {
   }
 });
 
-module.exports = router;
+export default router;

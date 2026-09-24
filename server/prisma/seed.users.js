@@ -1,5 +1,5 @@
-const { PrismaClient } = require('@prisma/client');
-const bcrypt = require('bcryptjs');
+import { PrismaClient } from '@prisma/client';
+import bcrypt from 'bcryptjs';
 const prisma = new PrismaClient();
 
 const USERS = [
@@ -31,10 +31,4 @@ async function seedUsers() {
   console.log(`  🔑 Users seeded: ${count}`);
 }
 
-module.exports = { seedUsers };
-
-if (require.main === module) {
-  seedUsers()
-    .then(() => prisma.$disconnect())
-    .catch(async (e) => { console.error('❌ User seed failed:', e); await prisma.$disconnect(); process.exit(1); });
-}
+export { seedUsers };

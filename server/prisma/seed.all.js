@@ -1,7 +1,6 @@
-const { seedMaster } = require('./seed.master');
-const { seedTimeseries } = require('./seed.timeseries');
-const { seedUsers } = require('./seed.users');
-const { PrismaClient } = require('@prisma/client');
+import { seedMaster } from './seed.master.js';
+import { seedUsers } from './seed.users.js';
+import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 async function main() {
@@ -20,22 +19,17 @@ async function main() {
       console.log('');
     }
 
-    if (mode === 'all' || mode === 'timeseries') {
-      await seedTimeseries();
-      console.log('');
-    }
-
     const stats = await prisma.$transaction([
       prisma.zone.count(),
       prisma.nodeType.count(),
       prisma.meterType.count(),
       prisma.node.count(),
       prisma.edge.count(),
-      prisma.sensorDevice.count(),
-      prisma.telemetryLog.count(),
-      prisma.telemetryAggregate.count(),
-      prisma.apiToken.count(),
-      prisma.manualReading.count(),
+      prisma.reading.count(),
+      prisma.annotation.count(),
+      prisma.nrwCalculation.count(),
+      prisma.user.count(),
+      prisma.session.count(),
     ]);
 
     console.log('📊 Database summary:');
@@ -44,11 +38,11 @@ async function main() {
     console.log(`  Meter Types:     ${stats[2]}`);
     console.log(`  Nodes:           ${stats[3]}`);
     console.log(`  Edges:           ${stats[4]}`);
-    console.log(`  Sensor Devices:  ${stats[5]}`);
-    console.log(`  Telemetry Logs:  ${stats[6]}`);
-    console.log(`  Aggregates:      ${stats[7]}`);
-    console.log(`  API Tokens:      ${stats[8]}`);
-    console.log(`  Manual Readings: ${stats[9]}`);
+    console.log(`  Readings:        ${stats[5]}`);
+    console.log(`  Annotations:     ${stats[6]}`);
+    console.log(`  NRW Calcs:       ${stats[7]}`);
+    console.log(`  Users:           ${stats[8]}`);
+    console.log(`  Sessions:        ${stats[9]}`);
     console.log('\n✅ Seed complete!\n');
   } catch (err) {
     console.error('❌ Seed failed:', err);
@@ -58,4 +52,4 @@ async function main() {
   }
 }
 
-main();
+export default main;
