@@ -1,5 +1,4 @@
 import { useState, useCallback } from "react";
-import { toPng } from "html-to-image";
 import { Button } from "../ui";
 
 export default function CanvasToolbar({ fitView, runAutoLayout, getNodes, getEdges }) {
@@ -66,6 +65,7 @@ export default function CanvasToolbar({ fitView, runAutoLayout, getNodes, getEdg
         // Small delay for rendering
         await new Promise((r) => setTimeout(r, 100));
 
+        const { toPng } = await import("html-to-image");
         const dataUrl = await toPng(flowEl, {
           backgroundColor:
             document.documentElement.dataset.theme === "dark" ? "#1a1a1a" : "#FAFAFA",

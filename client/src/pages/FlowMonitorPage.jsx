@@ -1,11 +1,9 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import { useZones, useNodeTypes, useMeterTypes, useTotals } from "../hooks";
 import { useLatestNrw } from "../hooks/useLatestNrw";
 import FlowDiagram from "../components/diagram/FlowDiagram";
-import NodeFormModal from "../components/forms/NodeFormModal";
-import DataNodeManagementPanel from "../components/panels/DataNodeManagementPanel";
 import TotalsPanel from "../components/panels/TotalsPanel";
 import { useSocketContext } from "../context/SocketContext";
 import { useSocketEvent } from "../hooks/useSocketEvent";
@@ -15,6 +13,11 @@ import SaveIndicator from "../components/ui/SaveIndicator";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import BatchRecountdown from "../components/diagram/BatchRecountdown";
+
+const NodeFormModal = lazy(() => import("../components/forms/NodeFormModal"));
+const DataNodeManagementPanel = lazy(
+  () => import("../components/panels/DataNodeManagementPanel")
+);
 
 const BATCH_INTERVAL = 60000;
 
@@ -568,36 +571,40 @@ export default function FlowMonitorPage({ mode = "monitor" }) {
       </div>
 
       {isAdmin && showNodeForm && (
-        <NodeFormModal
-          node={selectedNode}
-          nodeTypes={nodeTypes}
-          meterTypes={meterTypes}
-          activeZoneId={activeZoneId}
-          isFirstNodeInZone={isFirstNodeInZone}
-          onClose={() => {
-            setShowNodeForm(false);
-            setSelectedNode(null);
-            setIsFirstNodeInZone(false);
-          }}
-          onSave={handleSave}
-        />
+        <Suspense fallback={null}>
+          <NodeFormModal
+            node={selectedNode}
+            nodeTypes={nodeTypes}
+            meterTypes={meterTypes}
+            activeZoneId={activeZoneId}
+            isFirstNodeInZone={isFirstNodeInZone}
+            onClose={() => {
+              setShowNodeForm(false);
+              setSelectedNode(null);
+              setIsFirstNodeInZone(false);
+            }}
+            onSave={handleSave}
+          />
+        </Suspense>
       )}
 
       {isAdmin && (
-        <DataNodeManagementPanel
-          isOpen={showDataPanel}
-          onClose={() => setShowDataPanel(false)}
-          zones={zones}
-          onZonesSaved={refetchZones}
-          onRefresh={handleSave}
-          activeZoneId={activeZoneId}
-          onNodeEdit={handleNodeEdit}
-          onNodeCreate={handleNodeCreate}
-          onImportWithLayout={() => {
-            handleSave();
-            pendingAutoLayoutRef.current = "LR";
-          }}
-        />
+        <Suspense fallback={null}>
+          <DataNodeManagementPanel
+            isOpen={showDataPanel}
+            onClose={() => setShowDataPanel(false)}
+            zones={zones}
+            onZonesSaved={refetchZones}
+            onRefresh={handleSave}
+            activeZoneId={activeZoneId}
+            onNodeEdit={handleNodeEdit}
+            onNodeCreate={handleNodeCreate}
+            onImportWithLayout={() => {
+              handleSave();
+              pendingAutoLayoutRef.current = "LR";
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

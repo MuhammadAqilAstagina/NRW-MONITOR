@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import api from "../../api/axios";
 import { Tabs, TabPanel, Button } from "../ui";
 import { useToast } from "../../context/ToastContext";
-import TopologyWizard from "../import/TopologyWizard";
+
+const TopologyWizard = lazy(() => import("../import/TopologyWizard"));
 
 const DATA_MODES = ["AUTO", "HYBRID", "MANUAL"];
 
@@ -821,16 +822,18 @@ function ImportTab({ onImported }) {
         </Button>
       </div>
 
-      <TopologyWizard
-        isOpen={showWizard}
-        onClose={() => setShowWizard(false)}
-        onCreated={() => {
-          setShowWizard(false);
-          onImportWithLayout?.();
-        }}
-        importResult={result}
-        zoneId={null}
-      />
+      <Suspense fallback={null}>
+        <TopologyWizard
+          isOpen={showWizard}
+          onClose={() => setShowWizard(false)}
+          onCreated={() => {
+            setShowWizard(false);
+            onImportWithLayout?.();
+          }}
+          importResult={result}
+          zoneId={null}
+        />
+      </Suspense>
     </div>
   );
 }

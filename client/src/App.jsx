@@ -5,11 +5,11 @@ import { AuthProvider } from "./context/AuthContext";
 import { ToastProvider } from "./context/ToastContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { ProtectedRoute } from "./components/auth";
-import FlowMonitorPage from "./pages/FlowMonitorPage";
 import LoginPage from "./components/auth/LoginPage";
 import ChangePasswordPage from "./pages/ChangePasswordPage";
 import ErrorBoundary from "./components/ui/ErrorBoundary";
 
+const FlowMonitorPage = lazy(() => import("./pages/FlowMonitorPage"));
 const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage"));
 const MasterDataPage = lazy(() => import("./pages/MasterDataPage"));
 const NodeTypesPage = lazy(() => import("./pages/masterdata/NodeTypesPage"));
