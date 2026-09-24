@@ -1,9 +1,9 @@
-import BaseRepository from './base.repository.js';
-import prisma from '../lib/prisma.js';
+import BaseRepository from "./base.repository.js";
+import prisma from "../lib/prisma.js";
 
 class UserRepository extends BaseRepository {
   constructor() {
-    super('user');
+    super("user");
   }
 
   async findByUsername(username) {

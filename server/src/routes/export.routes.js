@@ -1,6 +1,6 @@
-import express from 'express';
-import { authenticate } from '../middleware/auth.js';
-import { exportService } from '../services/index.js';
+import express from "express";
+import { authenticate } from "../middleware/auth.js";
+import { exportService } from "../services/index.js";
 
 const router = express.Router();
 
@@ -25,15 +25,18 @@ const router = express.Router();
  *             schema:
  *               type: string
  */
-router.get('/readings', authenticate, async (req, res) => {
+router.get("/readings", authenticate, async (req, res) => {
   try {
     const { zoneId } = req.query;
     const csv = await exportService.exportReadingsToCsv(zoneId);
-    res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', `attachment; filename="nrw-readings-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.setHeader("Content-Type", "text/csv");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="nrw-readings-${new Date().toISOString().slice(0, 10)}.csv"`
+    );
     res.send(csv);
   } catch (error) {
-    console.error('Export readings error:', error);
+    console.error("Export readings error:", error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
@@ -60,40 +63,52 @@ router.get('/readings', authenticate, async (req, res) => {
  *               type: string
  *               format: binary
  */
-router.get('/nrw-history', authenticate, async (req, res) => {
+router.get("/nrw-history", authenticate, async (req, res) => {
   try {
     const { zoneId } = req.query;
     const buffer = await exportService.exportNrwHistoryToExcel(zoneId);
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.setHeader('Content-Disposition', `attachment; filename="nrw-history-${new Date().toISOString().slice(0, 10)}.xlsx"`);
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="nrw-history-${new Date().toISOString().slice(0, 10)}.xlsx"`
+    );
     res.send(buffer);
   } catch (error) {
-    console.error('Export NRW history error:', error);
+    console.error("Export NRW history error:", error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
 
-router.get('/nodes', authenticate, async (req, res) => {
+router.get("/nodes", authenticate, async (req, res) => {
   try {
     const { zoneId } = req.query;
     const csv = await exportService.exportNodesToCsv(zoneId);
-    res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', `attachment; filename="nodes-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.setHeader("Content-Type", "text/csv");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="nodes-${new Date().toISOString().slice(0, 10)}.csv"`
+    );
     res.send(csv);
   } catch (error) {
-    console.error('Export nodes error:', error);
+    console.error("Export nodes error:", error);
     res.status(500).json({ success: false, error: error.message });
   }
 });
 
-router.get('/zones', authenticate, async (req, res) => {
+router.get("/zones", authenticate, async (req, res) => {
   try {
     const csv = await exportService.exportZonesToCsv();
-    res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', `attachment; filename="zones-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.setHeader("Content-Type", "text/csv");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="zones-${new Date().toISOString().slice(0, 10)}.csv"`
+    );
     res.send(csv);
   } catch (error) {
-    console.error('Export zones error:', error);
+    console.error("Export zones error:", error);
     res.status(500).json({ success: false, error: error.message });
   }
 });

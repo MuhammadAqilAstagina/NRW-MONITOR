@@ -1,8 +1,8 @@
-import BaseRepository from './base.repository.js';
+import BaseRepository from "./base.repository.js";
 
 class MeterTypeRepository extends BaseRepository {
   constructor() {
-    super('meterType');
+    super("meterType");
   }
 }
 

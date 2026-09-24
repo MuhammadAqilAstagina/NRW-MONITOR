@@ -1,6 +1,6 @@
-import prisma from '../lib/prisma.js';
-import { safeFloat } from '../utils/formatters.js';
-import { NotFoundError } from '../utils/errors.js';
+import prisma from "../lib/prisma.js";
+import { safeFloat } from "../utils/formatters.js";
+import { NotFoundError } from "../utils/errors.js";
 
 async function getAnnotations(zoneId) {
   const where = zoneId ? { zoneId: Number(zoneId) } : {};
@@ -15,7 +15,7 @@ async function createAnnotation({ zoneId, posX, posY, width, height, color }) {
       posY: safeFloat(posY) || 0,
       width: safeFloat(width) || 200,
       height: safeFloat(height) || 100,
-      color: color || '#FFE082',
+      color: color || "#FFE082",
     },
   });
 }
@@ -23,7 +23,7 @@ async function createAnnotation({ zoneId, posX, posY, width, height, color }) {
 async function updateAnnotation(id, { posX, posY, width, height, color }) {
   id = Number(id);
   const existing = await prisma.annotation.findUnique({ where: { id } });
-  if (!existing) throw new NotFoundError('Annotation', id);
+  if (!existing) throw new NotFoundError("Annotation", id);
 
   const data = {};
   if (posX !== undefined) data.posX = safeFloat(posX);
@@ -38,10 +38,10 @@ async function updateAnnotation(id, { posX, posY, width, height, color }) {
 async function deleteAnnotation(id) {
   id = Number(id);
   const existing = await prisma.annotation.findUnique({ where: { id } });
-  if (!existing) throw new NotFoundError('Annotation', id);
+  if (!existing) throw new NotFoundError("Annotation", id);
 
   await prisma.annotation.delete({ where: { id } });
-  return { message: 'Annotation deleted' };
+  return { message: "Annotation deleted" };
 }
 
 export { getAnnotations, createAnnotation, updateAnnotation, deleteAnnotation };

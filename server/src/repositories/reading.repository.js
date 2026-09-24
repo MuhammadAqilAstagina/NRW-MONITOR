@@ -1,10 +1,9 @@
-import BaseRepository from './base.repository.js';
-import prisma from '../lib/prisma.js';
-import { safeFloat } from '../utils/formatters.js';
+import BaseRepository from "./base.repository.js";
+import { safeFloat } from "../utils/formatters.js";
 
 class ReadingRepository extends BaseRepository {
   constructor() {
-    super('reading');
+    super("reading");
   }
 
   async findByNodeId(nodeId, options = {}) {

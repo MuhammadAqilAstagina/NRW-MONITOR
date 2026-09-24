@@ -1,8 +1,8 @@
-import BaseRepository from './base.repository.js';
+import BaseRepository from "./base.repository.js";
 
 class NodeTypeRepository extends BaseRepository {
   constructor() {
-    super('nodeType');
+    super("nodeType");
   }
 }
 

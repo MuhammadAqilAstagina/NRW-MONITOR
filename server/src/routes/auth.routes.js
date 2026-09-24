@@ -24,7 +24,10 @@ router.post("/login", async (req, res) => {
     const { username, password } = req.body;
     if (!username || !password) throw new ValidationError("username & password required");
 
-    const { user, sessionId, forcePasswordChange } = await authService.login({ username, password }, req);
+    const { user, sessionId, forcePasswordChange } = await authService.login(
+      { username, password },
+      req
+    );
     setSessionCookie(res, sessionId);
 
     apiResponse(res, { data: { user, forcePasswordChange } });
@@ -36,9 +39,13 @@ router.post("/login", async (req, res) => {
 router.post("/change-password", authenticate, async (req, res) => {
   try {
     const { oldPassword, newPassword } = req.body;
-    if (!oldPassword || !newPassword) throw new ValidationError("oldPassword & newPassword required");
+    if (!oldPassword || !newPassword)
+      throw new ValidationError("oldPassword & newPassword required");
 
-    const { user, sessionId } = await authService.changePassword(req.user.id, { oldPassword, newPassword });
+    const { user, sessionId } = await authService.changePassword(req.user.id, {
+      oldPassword,
+      newPassword,
+    });
     setSessionCookie(res, sessionId);
 
     apiResponse(res, { data: { user } });

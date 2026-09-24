@@ -1,9 +1,9 @@
-import express from 'express';
-import { apiResponse } from '../utils/formatters.js';
-import { requireRole, getActorId } from '../middleware/auth.js';
-import { handleError } from '../middleware/errorHandler.js';
-import { nrwCalculation as nrwCalcService } from '../services/index.js';
-import { ValidationError } from '../utils/errors.js';
+import express from "express";
+import { apiResponse } from "../utils/formatters.js";
+import { requireRole, getActorId } from "../middleware/auth.js";
+import { handleError } from "../middleware/errorHandler.js";
+import { nrwCalculation as nrwCalcService } from "../services/index.js";
+import { ValidationError } from "../utils/errors.js";
 
 const router = express.Router();
 
@@ -37,10 +37,10 @@ const router = express.Router();
  *                 success: { type: 'boolean' }
  *                 data: { $ref: '#/components/schemas/NrwCalculation' }
  */
-router.post('/compute', requireRole('ADMIN'), async (req, res) => {
+router.post("/compute", requireRole("ADMIN"), async (req, res) => {
   try {
     const { zoneId, periodStart, periodEnd } = req.body;
-    if (!periodStart || !periodEnd) throw new ValidationError('periodStart & periodEnd required');
+    if (!periodStart || !periodEnd) throw new ValidationError("periodStart & periodEnd required");
     const actorId = getActorId(req);
     const calc = await nrwCalcService.calculateNrw(zoneId, periodStart, periodEnd, actorId);
     apiResponse(res, { data: calc });
@@ -73,7 +73,7 @@ router.post('/compute', requireRole('ADMIN'), async (req, res) => {
  *                   type: array
  *                   items: { $ref: '#/components/schemas/NrwCalculation' }
  */
-router.get('/history', async (req, res) => {
+router.get("/history", async (req, res) => {
   try {
     const { zoneId } = req.query;
     const history = await nrwCalcService.getNrwHistory(zoneId);

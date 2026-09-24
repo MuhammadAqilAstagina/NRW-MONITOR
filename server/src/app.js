@@ -12,7 +12,7 @@ import cookieParser from "cookie-parser";
 
 import prisma from "./lib/prisma.js";
 import { getRedisClient } from "./lib/redis.js";
-import { authenticate, optionalAuth, requireRole } from "./middleware/auth.js";
+import { optionalAuth } from "./middleware/auth.js";
 import { swaggerSpec, swaggerUi } from "./config/swagger.js";
 
 import authRouter from "./routes/auth.routes.js";
@@ -128,7 +128,7 @@ app.use("/api/export", exportRouter);
 app.use("/api", validationRouter);
 
 // Option tambahan: Tambahkan global error handling middleware di bagian paling akhir
-app.use((err, req, res, next) => {
+app.use((err, req, res, _next) => {
   console.error(err.stack);
   res.status(err.status || 500).json({
     success: false,

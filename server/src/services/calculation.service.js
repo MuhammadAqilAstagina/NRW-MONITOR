@@ -18,10 +18,7 @@ export async function calculateTotals(prisma, zoneId) {
     edgeCount = await prisma.edge.count({
       where: {
         deletedAt: null,
-        AND: [
-          { fromNodeId: { in: nodeIds } },
-          { toNodeId: { in: nodeIds } },
-        ],
+        AND: [{ fromNodeId: { in: nodeIds } }, { toNodeId: { in: nodeIds } }],
       },
     });
   }
@@ -65,9 +62,8 @@ export async function calculateTotals(prisma, zoneId) {
   totals.breakdown.distribusiMinPemakaian = totals.distribusi - totals.pemakaian;
   totals.breakdown.produksiMinPemakaian = totals.produksi - totals.pemakaian;
 
-  totals.rasio = totals.produksi > 0
-    ? ((totals.produksi - totals.pemakaian) / totals.produksi * 100)
-    : 0;
+  totals.rasio =
+    totals.produksi > 0 ? ((totals.produksi - totals.pemakaian) / totals.produksi) * 100 : 0;
 
   return totals;
 }

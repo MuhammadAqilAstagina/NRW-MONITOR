@@ -1,12 +1,12 @@
-import express from 'express';
-import { apiResponse } from '../utils/formatters.js';
-import { nodeType as nodeTypeService } from '../services/index.js';
-import { requireRole } from '../middleware/auth.js';
-import { handleError } from '../middleware/errorHandler.js';
+import express from "express";
+import { apiResponse } from "../utils/formatters.js";
+import { nodeType as nodeTypeService } from "../services/index.js";
+import { requireRole } from "../middleware/auth.js";
+import { handleError } from "../middleware/errorHandler.js";
 
 const router = express.Router();
 
-router.get('/', async (req, res) => {
+router.get("/", async (req, res) => {
   try {
     const types = await nodeTypeService.getNodeTypes();
     apiResponse(res, { data: types });
@@ -15,7 +15,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-router.post('/', requireRole('ADMIN'), async (req, res) => {
+router.post("/", requireRole("ADMIN"), async (req, res) => {
   try {
     const type = await nodeTypeService.createNodeType(req.body);
     apiResponse(res, { data: type, status: 201 });
@@ -24,7 +24,7 @@ router.post('/', requireRole('ADMIN'), async (req, res) => {
   }
 });
 
-router.put('/:id', requireRole('ADMIN'), async (req, res) => {
+router.put("/:id", requireRole("ADMIN"), async (req, res) => {
   try {
     const type = await nodeTypeService.updateNodeType(req.params.id, req.body);
     apiResponse(res, { data: type });
@@ -33,7 +33,7 @@ router.put('/:id', requireRole('ADMIN'), async (req, res) => {
   }
 });
 
-router.delete('/:id', requireRole('ADMIN'), async (req, res) => {
+router.delete("/:id", requireRole("ADMIN"), async (req, res) => {
   try {
     const result = await nodeTypeService.deleteNodeType(req.params.id);
     apiResponse(res, { data: result });

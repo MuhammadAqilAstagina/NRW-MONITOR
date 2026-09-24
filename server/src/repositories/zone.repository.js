@@ -1,8 +1,8 @@
-import BaseRepository from './base.repository.js';
+import BaseRepository from "./base.repository.js";
 
 class ZoneRepository extends BaseRepository {
   constructor() {
-    super('zone');
+    super("zone");
   }
 
   async findByCode(code) {

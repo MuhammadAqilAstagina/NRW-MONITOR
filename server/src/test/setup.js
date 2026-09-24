@@ -1,4 +1,4 @@
-import { vi, beforeEach } from 'vitest';
+import { vi, beforeEach } from "vitest";
 
 // Create mocks using vi.hoisted so they're available at module load time
 const { mockPrisma, mockBcrypt } = vi.hoisted(() => {
@@ -93,11 +93,11 @@ const { mockPrisma, mockBcrypt } = vi.hoisted(() => {
 });
 
 // Mock modules at the top level - these run before any imports
-vi.mock('../lib/prisma', () => ({
+vi.mock("../lib/prisma", () => ({
   default: mockPrisma,
 }));
 
-vi.mock('bcryptjs', () => ({
+vi.mock("bcryptjs", () => ({
   hash: mockBcrypt.hash,
   compare: mockBcrypt.compare,
   default: {

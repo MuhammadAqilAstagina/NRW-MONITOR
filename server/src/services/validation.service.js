@@ -1,28 +1,45 @@
-import prisma from '../lib/prisma.js';
+import prisma from "../lib/prisma.js";
 
 const rules = {
   node: [
-    { field: 'sr', validate: (v) => v == null || v >= 0, message: 'SR harus >= 0' },
-    { field: 'maxFlowMeter', validate: (v) => v == null || v >= 0, message: 'Max flow meter harus >= 0' },
+    { field: "sr", validate: (v) => v == null || v >= 0, message: "SR harus >= 0" },
     {
-      field: 'scadaCode',
+      field: "maxFlowMeter",
+      validate: (v) => v == null || v >= 0,
+      message: "Max flow meter harus >= 0",
+    },
+    {
+      field: "scadaCode",
       validate: async (v, ctx) => {
         if (!v) return true;
         const existing = await prisma.node.findFirst({
-          where: { scadaCode: v, zoneId: ctx.zoneId ? Number(ctx.zoneId) : null, deletedAt: null, id: ctx.id ? { not: Number(ctx.id) } : undefined },
+          where: {
+            scadaCode: v,
+            zoneId: ctx.zoneId ? Number(ctx.zoneId) : null,
+            deletedAt: null,
+            id: ctx.id ? { not: Number(ctx.id) } : undefined,
+          },
         });
         return !existing;
       },
-      message: 'SCADA Code harus unik per zona',
+      message: "SCADA Code harus unik per zona",
     },
   ],
   zone: [
-    { field: 'code', validate: (v) => !!v && v.trim().length > 0, message: 'Kode zona wajib diisi' },
-    { field: 'name', validate: (v) => !!v && v.trim().length > 0, message: 'Nama zona wajib diisi' },
+    {
+      field: "code",
+      validate: (v) => !!v && v.trim().length > 0,
+      message: "Kode zona wajib diisi",
+    },
+    {
+      field: "name",
+      validate: (v) => !!v && v.trim().length > 0,
+      message: "Nama zona wajib diisi",
+    },
   ],
   edge: [
-    { field: 'fromNodeId', validate: (v) => v != null && v > 0, message: 'Node asal wajib diisi' },
-    { field: 'toNodeId', validate: (v) => v != null && v > 0, message: 'Node tujuan wajib diisi' },
+    { field: "fromNodeId", validate: (v) => v != null && v > 0, message: "Node asal wajib diisi" },
+    { field: "toNodeId", validate: (v) => v != null && v > 0, message: "Node tujuan wajib diisi" },
   ],
 };
 
@@ -46,9 +63,9 @@ async function validateNodeImport(nodes) {
   const errors = [];
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
-    if (!node.nodeId) errors.push({ index: i, field: 'nodeId', message: 'nodeId required' });
-    if (!node.name) errors.push({ index: i, field: 'name', message: 'name required' });
-    if (!node.typeId) errors.push({ index: i, field: 'typeId', message: 'typeId required' });
+    if (!node.nodeId) errors.push({ index: i, field: "nodeId", message: "nodeId required" });
+    if (!node.name) errors.push({ index: i, field: "name", message: "name required" });
+    if (!node.typeId) errors.push({ index: i, field: "typeId", message: "typeId required" });
   }
   return { valid: errors.length === 0, errors };
 }
@@ -61,7 +78,13 @@ async function getDataQualitySummary() {
     prisma.edge.count({ where: { deletedAt: null } }),
   ]);
   const issues = nodesWithoutZone + nodesWithoutReading;
-  const score = totalNodes > 0 ? Math.max(0, Math.round(((totalNodes - nodesWithoutZone - nodesWithoutReading) / totalNodes) * 100)) : 100;
+  const score =
+    totalNodes > 0
+      ? Math.max(
+          0,
+          Math.round(((totalNodes - nodesWithoutZone - nodesWithoutReading) / totalNodes) * 100)
+        )
+      : 100;
   return { score, totalNodes, totalEdges, nodesWithoutZone, nodesWithoutReading, issues };
 }
 

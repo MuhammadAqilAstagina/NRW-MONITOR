@@ -1,10 +1,13 @@
 function safeFloat(v) {
-  if (v === undefined || v === null || v === '') return null;
+  if (v === undefined || v === null || v === "") return null;
   const n = Number.parseFloat(v);
   return Number.isNaN(n) ? null : n;
 }
 
-function apiResponse(res, { success = true, data = null, message = null, error = null, status = 200, meta = null } = {}) {
+function apiResponse(
+  res,
+  { success = true, data = null, message = null, error = null, status = 200, meta = null } = {}
+) {
   const payload = { success };
   if (data !== null) payload.data = data;
   if (message !== null) payload.message = message;

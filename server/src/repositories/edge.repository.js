@@ -1,8 +1,8 @@
-import BaseRepository from './base.repository.js';
+import BaseRepository from "./base.repository.js";
 
 class EdgeRepository extends BaseRepository {
   constructor() {
-    super('edge');
+    super("edge");
   }
 
   async findByNodes(fromNodeId, toNodeId) {
@@ -19,10 +19,7 @@ class EdgeRepository extends BaseRepository {
     const { include } = options;
     return this.findMany({
       where: {
-        OR: [
-          { fromNode: { zoneId: Number(zoneId) } },
-          { toNode: { zoneId: Number(zoneId) } },
-        ],
+        OR: [{ fromNode: { zoneId: Number(zoneId) } }, { toNode: { zoneId: Number(zoneId) } }],
       },
       include: { fromNode: true, toNode: true, ...include },
     });

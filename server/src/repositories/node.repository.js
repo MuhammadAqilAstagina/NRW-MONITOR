@@ -1,9 +1,9 @@
-import BaseRepository from './base.repository.js';
-import prisma from '../lib/prisma.js';
+import BaseRepository from "./base.repository.js";
+import prisma from "../lib/prisma.js";
 
 class NodeRepository extends BaseRepository {
   constructor() {
-    super('node');
+    super("node");
   }
 
   async findByNodeId(nodeId, options = {}) {
@@ -35,7 +35,15 @@ class NodeRepository extends BaseRepository {
       include: {
         type: { select: { id: true, code: true, name: true, color: true } },
         meterType: { select: { id: true, code: true, name: true, icon: true } },
-        reading: { select: { produksi: true, distribusi: true, billed: true, pemakaian: true, debitAir: true } },
+        reading: {
+          select: {
+            produksi: true,
+            distribusi: true,
+            billed: true,
+            pemakaian: true,
+            debitAir: true,
+          },
+        },
         zone: { select: { id: true, name: true, code: true } },
         ...include,
       },
@@ -48,10 +56,34 @@ class NodeRepository extends BaseRepository {
       include: {
         type: { select: { id: true, code: true, name: true, color: true } },
         meterType: { select: { id: true, code: true, name: true, icon: true } },
-        reading: { select: { produksi: true, distribusi: true, billed: true, pemakaian: true, debitAir: true } },
+        reading: {
+          select: {
+            produksi: true,
+            distribusi: true,
+            billed: true,
+            pemakaian: true,
+            debitAir: true,
+          },
+        },
         zone: { select: { id: true, name: true, code: true } },
-        edgesFrom: { select: { id: true, label: true, capacity: true, toNodeId: true, toNode: { select: { id: true, name: true, nodeId: true } } } },
-        edgesTo: { select: { id: true, label: true, capacity: true, fromNodeId: true, fromNode: { select: { id: true, name: true, nodeId: true } } } },
+        edgesFrom: {
+          select: {
+            id: true,
+            label: true,
+            capacity: true,
+            toNodeId: true,
+            toNode: { select: { id: true, name: true, nodeId: true } },
+          },
+        },
+        edgesTo: {
+          select: {
+            id: true,
+            label: true,
+            capacity: true,
+            fromNodeId: true,
+            fromNode: { select: { id: true, name: true, nodeId: true } },
+          },
+        },
         ...include,
       },
     });

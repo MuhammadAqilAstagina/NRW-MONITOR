@@ -1,12 +1,12 @@
-import crypto from 'node:crypto';
-import bcrypt from 'bcryptjs';
-import { UnauthorizedError, ValidationError, NotFoundError } from '../utils/errors.js';
-import { user as userRepository } from '../repositories/index.js';
+import crypto from "node:crypto";
+import bcrypt from "bcryptjs";
+import { UnauthorizedError, ValidationError, NotFoundError } from "../utils/errors.js";
+import { user as userRepository } from "../repositories/index.js";
 
 const SESSION_EXPIRY_DAYS = 7;
 
 function generateSessionId() {
-  return crypto.randomBytes(32).toString('hex');
+  return crypto.randomBytes(32).toString("hex");
 }
 
 async function hashPassword(password) {
@@ -23,19 +23,19 @@ function hasRole(userRole, ...allowedRoles) {
   return allowedRoles.some((role) => userLevel >= (hierarchy[role] || 0));
 }
 
-async function login({ username, password }, req = {}) {
+async function login({ username, password }, _req = {}) {
   const user = await userRepository.findByUsername(username);
   if (!user) {
-    throw new UnauthorizedError('Invalid credentials');
+    throw new UnauthorizedError("Invalid credentials");
   }
 
   if (!user.isActive) {
-    throw new UnauthorizedError('Account is deactivated');
+    throw new UnauthorizedError("Account is deactivated");
   }
 
   const isValid = await verifyPassword(password, user.passwordHash);
   if (!isValid) {
-    throw new UnauthorizedError('Invalid credentials');
+    throw new UnauthorizedError("Invalid credentials");
   }
 
   const sessionId = generateSessionId();
@@ -53,17 +53,17 @@ async function login({ username, password }, req = {}) {
 }
 
 async function validateSession(sessionId) {
-  if (!sessionId) throw new UnauthorizedError('Session ID required');
+  if (!sessionId) throw new UnauthorizedError("Session ID required");
 
   const session = await userRepository.findSessionByToken(sessionId);
 
   if (!session) {
-    throw new UnauthorizedError('Session not found or expired');
+    throw new UnauthorizedError("Session not found or expired");
   }
 
   if (!session.user.isActive) {
     await userRepository.deleteSession(sessionId);
-    throw new UnauthorizedError('Account is deactivated');
+    throw new UnauthorizedError("Account is deactivated");
   }
 
   return session;
@@ -72,20 +72,20 @@ async function validateSession(sessionId) {
 async function changePassword(userId, { oldPassword, newPassword }) {
   const user = await userRepository.findById(userId);
   if (!user) {
-    throw new NotFoundError('User', userId);
+    throw new NotFoundError("User", userId);
   }
 
   const isValid = await verifyPassword(oldPassword, user.passwordHash);
   if (!isValid) {
-    throw new UnauthorizedError('Current password is incorrect');
+    throw new UnauthorizedError("Current password is incorrect");
   }
 
   if (oldPassword === newPassword) {
-    throw new ValidationError('New password must be different from current password');
+    throw new ValidationError("New password must be different from current password");
   }
 
   if (newPassword.length < 6) {
-    throw new ValidationError('New password must be at least 6 characters');
+    throw new ValidationError("New password must be at least 6 characters");
   }
 
   const passwordHash = await hashPassword(newPassword);
@@ -119,19 +119,19 @@ async function logout(sessionId) {
 async function getMe(userId) {
   const user = await userRepository.findById(userId);
   if (!user) {
-    throw new NotFoundError('User', userId);
+    throw new NotFoundError("User", userId);
   }
   return sanitizeUser(user);
 }
 
 async function adminResetPassword(targetUserId, newPassword) {
   if (!newPassword || newPassword.length < 6) {
-    throw new ValidationError('Password must be at least 6 characters');
+    throw new ValidationError("Password must be at least 6 characters");
   }
 
   const user = await userRepository.findById(targetUserId);
   if (!user) {
-    throw new NotFoundError('User', targetUserId);
+    throw new NotFoundError("User", targetUserId);
   }
 
   const passwordHash = await hashPassword(newPassword);
@@ -152,12 +152,4 @@ function sanitizeUser(user) {
   return safe;
 }
 
-export {
-  hasRole,
-  login,
-  validateSession,
-  changePassword,
-  adminResetPassword,
-  logout,
-  getMe,
-};
+export { hasRole, login, validateSession, changePassword, adminResetPassword, logout, getMe };
