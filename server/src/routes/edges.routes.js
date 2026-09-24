@@ -1,82 +1,82 @@
-import express from 'express';
-import { apiResponse } from '../utils/formatters.js';
-import { edge as edgeService } from '../services/index.js';
-import { requireRole, getActorId } from '../middleware/auth.js';
-import { handleError } from '../middleware/errorHandler.js';
-import { cacheGet, cacheSet, cacheDelPattern, CACHE_TTL, CACHE_KEYS } from '../lib/redis.js';
+import express from "express";
+import { apiResponse } from "../utils/formatters.js";
+import { edge as edgeService } from "../services/index.js";
+import { requireRole, getActorId } from "../middleware/auth.js";
+import { handleError } from "../middleware/errorHandler.js";
+import { cacheGet, cacheSet, cacheDelPattern, CACHE_TTL, CACHE_KEYS } from "../lib/redis.js";
 
 const router = express.Router();
 
-router.get('/', async (req, res) => {
+router.get("/", async (req, res) => {
   try {
     const { zoneId } = req.query;
     const cacheKey = CACHE_KEYS.EDGES(zoneId);
-    
+
     // Try cache first
     const cached = await cacheGet(cacheKey);
     if (cached) {
       return apiResponse(res, { data: cached });
     }
-    
+
     // Cache miss - fetch from DB
     const edges = await edgeService.getEdges(zoneId);
-    
+
     // Store in cache
     await cacheSet(cacheKey, edges, CACHE_TTL.EDGES);
-    
+
     apiResponse(res, { data: edges });
   } catch (error) {
     handleError(res, error);
   }
 });
 
-router.post('/', requireRole('ADMIN'), async (req, res) => {
+router.post("/", requireRole("ADMIN"), async (req, res) => {
   try {
     const actorId = getActorId(req);
     const edge = await edgeService.createEdge(req.body, actorId);
-    
+
     // Invalidate caches
-    await cacheDelPattern('edges:*');
-    
-    const io = req.app.get('io');
-    if (io) io.emit('edge:created', edge);
+    await cacheDelPattern("nrw:edges:*");
+
+    const io = req.app.get("io");
+    if (io) io.emit("edge:created", edge);
     apiResponse(res, { data: edge, status: 201 });
   } catch (error) {
     handleError(res, error);
   }
 });
 
-router.put('/:id', requireRole('ADMIN'), async (req, res) => {
+router.put("/:id", requireRole("ADMIN"), async (req, res) => {
   try {
     const actorId = getActorId(req);
     const edge = await edgeService.updateEdge(req.params.id, req.body, actorId);
-    
+
     // Invalidate caches
-    await cacheDelPattern('edges:*');
-    
-    const io = req.app.get('io');
-    if (io) io.emit('edge:updated', edge);
+    await cacheDelPattern("nrw:edges:*");
+
+    const io = req.app.get("io");
+    if (io) io.emit("edge:updated", edge);
     apiResponse(res, { data: edge });
   } catch (error) {
     handleError(res, error);
   }
 });
 
-router.post('/bulk-create', requireRole('ADMIN'), async (req, res) => {
+router.post("/bulk-create", requireRole("ADMIN"), async (req, res) => {
   try {
     const actorId = getActorId(req);
     const { edges } = req.body;
     if (!Array.isArray(edges) || edges.length === 0) {
-      return res.status(400).json({ success: false, error: 'edges array required' });
+      return res.status(400).json({ success: false, error: "edges array required" });
     }
 
     const result = await edgeService.bulkCreateEdges(edges, actorId);
 
-    await cacheDelPattern('edges:*');
-    await cacheDelPattern('totals:*');
+    await cacheDelPattern("nrw:edges:*");
+    await cacheDelPattern("nrw:totals:*");
 
-    const io = req.app.get('io');
-    if (io && result.created > 0) io.emit('edge:created', {});
+    const io = req.app.get("io");
+    if (io && result.created > 0) io.emit("edge:created", {});
 
     apiResponse(res, { data: result, status: 201 });
   } catch (error) {
@@ -84,7 +84,7 @@ router.post('/bulk-create', requireRole('ADMIN'), async (req, res) => {
   }
 });
 
-router.get('/suggest-topology', requireRole('ADMIN'), async (req, res) => {
+router.get("/suggest-topology", requireRole("ADMIN"), async (req, res) => {
   try {
     const { zoneId } = req.query;
     const result = await edgeService.suggestTopology(zoneId);
@@ -94,17 +94,17 @@ router.get('/suggest-topology', requireRole('ADMIN'), async (req, res) => {
   }
 });
 
-router.delete('/:id', requireRole('ADMIN'), async (req, res) => {
+router.delete("/:id", requireRole("ADMIN"), async (req, res) => {
   try {
     const actorId = getActorId(req);
     const result = await edgeService.deleteEdge(req.params.id, actorId);
-    
+
     // Invalidate caches
-    await cacheDelPattern('edges:*');
-    await cacheDelPattern('totals:*');
-    
-    const io = req.app.get('io');
-    if (io) io.emit('edge:deleted', { id: Number(req.params.id) });
+    await cacheDelPattern("nrw:edges:*");
+    await cacheDelPattern("nrw:totals:*");
+
+    const io = req.app.get("io");
+    if (io) io.emit("edge:deleted", { id: Number(req.params.id) });
     apiResponse(res, { data: result });
   } catch (error) {
     handleError(res, error);

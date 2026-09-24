@@ -1,24 +1,24 @@
-import express from 'express';
-import { apiResponse } from '../utils/formatters.js';
-import { requireRole } from '../middleware/auth.js';
-import { node as nodeRepository } from '../repositories/index.js'; // untuk bulk-create validasi findByNodeId
-import { node as nodeService } from '../services/index.js';       // untuk hardDeleteAllSoftDeleted
-import prisma from '../lib/prisma.js';
-import { ValidationError } from '../utils/errors.js';
-import { cacheDelPattern } from '../lib/redis.js';
+import express from "express";
+import { apiResponse } from "../utils/formatters.js";
+import { requireRole } from "../middleware/auth.js";
+import { node as nodeRepository } from "../repositories/index.js"; // untuk bulk-create validasi findByNodeId
+import { node as nodeService } from "../services/index.js"; // untuk hardDeleteAllSoftDeleted
+import prisma from "../lib/prisma.js";
+import { ValidationError } from "../utils/errors.js";
+import { cacheDelPattern } from "../lib/redis.js";
 
 const router = express.Router();
 
-router.post('/bulk-create', requireRole('ADMIN'), async (req, res) => {
+router.post("/bulk-create", requireRole("ADMIN"), async (req, res) => {
   try {
     const { nodes } = req.body;
-    if (!Array.isArray(nodes) || nodes.length === 0) throw new ValidationError('nodes array required');
-    if (nodes.length > 100) throw new ValidationError('Maximum 100 nodes per bulk create');
+    if (!Array.isArray(nodes) || nodes.length === 0)
+      throw new ValidationError("nodes array required");
+    if (nodes.length > 100) throw new ValidationError("Maximum 100 nodes per bulk create");
 
-    const created = [];
     for (const data of nodes) {
       if (!data.nodeId || !data.name || !data.typeId) {
-        throw new ValidationError(`nodeId, name, typeId required for each node`);
+        throw new ValidationError("nodeId, name, typeId required for each node");
       }
       const existing = await nodeRepository.findByNodeId(data.nodeId);
       if (existing) throw new ValidationError(`Node ID ${data.nodeId} already exists`);
@@ -33,15 +33,21 @@ router.post('/bulk-create', requireRole('ADMIN'), async (req, res) => {
             name: data.name,
             typeId: Number(data.typeId),
             meterTypeId: data.meterTypeId ? Number(data.meterTypeId) : null,
-            meterTypeValue: data.meterTypeValue != null ? Number(data.meterTypeValue) : null,
+            meterTypeValue:
+              data.meterTypeValue !== null && data.meterTypeValue !== undefined
+                ? Number(data.meterTypeValue)
+                : null,
             zoneId: data.zoneId ? Number(data.zoneId) : null,
             location: data.location || null,
             description: data.description || null,
-            sr: data.sr != null ? Number(data.sr) : null,
-             maxFlowMeter: data.maxFlowMeter != null ? Number(data.maxFlowMeter) : null,
+            sr: data.sr !== null && data.sr !== undefined ? Number(data.sr) : null,
+            maxFlowMeter:
+              data.maxFlowMeter !== null && data.maxFlowMeter !== undefined
+                ? Number(data.maxFlowMeter)
+                : null,
             scadaCode: data.scadaCode || null,
-            posX: data.posX != null ? Number(data.posX) : null,
-            posY: data.posY != null ? Number(data.posY) : null,
+            posX: data.posX !== null && data.posX !== undefined ? Number(data.posX) : null,
+            posY: data.posY !== null && data.posY !== undefined ? Number(data.posY) : null,
           },
         });
         createdLocal.push(node);
@@ -49,25 +55,30 @@ router.post('/bulk-create', requireRole('ADMIN'), async (req, res) => {
       return createdLocal;
     });
 
-    await cacheDelPattern('nodes:*');
-    await cacheDelPattern('totals:*');
+    await cacheDelPattern("nrw:nodes:*");
+    await cacheDelPattern("nrw:totals:*");
 
-    const io = req.app.get('io');
-    if (io) io.emit('node:created', {});
+    const io = req.app.get("io");
+    if (io) io.emit("node:created", {});
 
     apiResponse(res, { data: { count: result.length, nodes: result }, status: 201 });
   } catch (error) {
-    if (error instanceof ValidationError) return apiResponse(res, { success: false, error: error.message, status: 400 });
-    console.error('Bulk create nodes error:', error);
-    apiResponse(res, { success: false, error: error.message || 'Internal server error', status: 500 });
+    if (error instanceof ValidationError)
+      return apiResponse(res, { success: false, error: error.message, status: 400 });
+    console.error("Bulk create nodes error:", error);
+    apiResponse(res, {
+      success: false,
+      error: error.message || "Internal server error",
+      status: 500,
+    });
   }
 });
 
-router.delete('/bulk-delete', requireRole('ADMIN'), async (req, res) => {
+router.delete("/bulk-delete", requireRole("ADMIN"), async (req, res) => {
   try {
     const { ids } = req.body;
-    if (!Array.isArray(ids) || ids.length === 0) throw new ValidationError('ids array required');
-    if (ids.length > 100) throw new ValidationError('Maximum 100 nodes per bulk delete');
+    if (!Array.isArray(ids) || ids.length === 0) throw new ValidationError("ids array required");
+    if (ids.length > 100) throw new ValidationError("Maximum 100 nodes per bulk delete");
 
     let count = 0;
     const deletedZoneIds = new Set();
@@ -91,33 +102,38 @@ router.delete('/bulk-delete', requireRole('ADMIN'), async (req, res) => {
       }
     });
 
-    await cacheDelPattern('nodes:*');
-    await cacheDelPattern('edges:*');
-    await cacheDelPattern('totals:*');
+    await cacheDelPattern("nrw:nodes:*");
+    await cacheDelPattern("nrw:edges:*");
+    await cacheDelPattern("nrw:totals:*");
 
-    const io = req.app.get('io');
+    const io = req.app.get("io");
     if (io) {
       if (deletedZoneIds.size > 0) {
         for (const zoneId of deletedZoneIds) {
-          io.to('zone:' + zoneId).emit('node:deleted', {});
+          io.to("zone:" + zoneId).emit("node:deleted", {});
         }
       } else {
-        io.emit('node:deleted', {});
+        io.emit("node:deleted", {});
       }
     }
 
     apiResponse(res, { data: { deleted: count } });
   } catch (error) {
-    if (error instanceof ValidationError) return apiResponse(res, { success: false, error: error.message, status: 400 });
-    console.error('Bulk delete nodes error:', error);
-    apiResponse(res, { success: false, error: error.message || 'Internal server error', status: 500 });
+    if (error instanceof ValidationError)
+      return apiResponse(res, { success: false, error: error.message, status: 400 });
+    console.error("Bulk delete nodes error:", error);
+    apiResponse(res, {
+      success: false,
+      error: error.message || "Internal server error",
+      status: 500,
+    });
   }
 });
 
-router.put('/bulk-update-zone', requireRole('ADMIN'), async (req, res) => {
+router.put("/bulk-update-zone", requireRole("ADMIN"), async (req, res) => {
   try {
     const { ids, zoneId } = req.body;
-    if (!Array.isArray(ids) || ids.length === 0) throw new ValidationError('ids array required');
+    if (!Array.isArray(ids) || ids.length === 0) throw new ValidationError("ids array required");
 
     let count = 0;
     await prisma.$transaction(async (tx) => {
@@ -133,34 +149,44 @@ router.put('/bulk-update-zone', requireRole('ADMIN'), async (req, res) => {
       }
     });
 
-    await cacheDelPattern('nodes:*');
-    await cacheDelPattern('totals:*');
+    await cacheDelPattern("nrw:nodes:*");
+    await cacheDelPattern("nrw:totals:*");
 
-    const io = req.app.get('io');
-    if (io) io.emit('node:updated', {});
+    const io = req.app.get("io");
+    if (io) io.emit("node:updated", {});
 
     apiResponse(res, { data: { updated: count } });
   } catch (error) {
-    if (error instanceof ValidationError) return apiResponse(res, { success: false, error: error.message, status: 400 });
-    console.error('Bulk update zone error:', error);
-    apiResponse(res, { success: false, error: error.message || 'Internal server error', status: 500 });
+    if (error instanceof ValidationError)
+      return apiResponse(res, { success: false, error: error.message, status: 400 });
+    console.error("Bulk update zone error:", error);
+    apiResponse(res, {
+      success: false,
+      error: error.message || "Internal server error",
+      status: 500,
+    });
   }
 });
 
-router.post('/bulk-hard-delete', requireRole('ADMIN'), async (req, res) => {
+router.post("/bulk-hard-delete", requireRole("ADMIN"), async (req, res) => {
   try {
     const { ids } = req.body;
     let result;
 
     if (Array.isArray(ids) && ids.length > 0) {
-      if (ids.length > 100) throw new ValidationError('Maximum 100 nodes per bulk hard delete');
+      if (ids.length > 100) throw new ValidationError("Maximum 100 nodes per bulk hard delete");
       let count = 0;
       await prisma.$transaction(async (tx) => {
         for (const id of ids) {
           const node = await tx.node.findUnique({ where: { id: Number(id) } });
           if (!node || !node.deletedAt) continue;
           await tx.reading.deleteMany({ where: { nodeId: node.id } });
-          await tx.edge.deleteMany({ where: { OR: [{ fromNodeId: node.id }, { toNodeId: node.id }], deletedAt: { not: null } } });
+          await tx.edge.deleteMany({
+            where: {
+              OR: [{ fromNodeId: node.id }, { toNodeId: node.id }],
+              deletedAt: { not: null },
+            },
+          });
           await tx.node.delete({ where: { id: node.id } });
           count++;
         }
@@ -170,18 +196,23 @@ router.post('/bulk-hard-delete', requireRole('ADMIN'), async (req, res) => {
       result = await nodeService.hardDeleteAllSoftDeleted();
     }
 
-    await cacheDelPattern('nodes:*');
-    await cacheDelPattern('edges:*');
-    await cacheDelPattern('totals:*');
+    await cacheDelPattern("nrw:nodes:*");
+    await cacheDelPattern("nrw:edges:*");
+    await cacheDelPattern("nrw:totals:*");
 
-    const io = req.app.get('io');
-    if (io) io.emit('node:deleted', {});
+    const io = req.app.get("io");
+    if (io) io.emit("node:deleted", {});
 
     apiResponse(res, { data: result });
   } catch (error) {
-    if (error instanceof ValidationError) return apiResponse(res, { success: false, error: error.message, status: 400 });
-    console.error('Bulk hard delete nodes error:', error);
-    apiResponse(res, { success: false, error: error.message || 'Internal server error', status: 500 });
+    if (error instanceof ValidationError)
+      return apiResponse(res, { success: false, error: error.message, status: 400 });
+    console.error("Bulk hard delete nodes error:", error);
+    apiResponse(res, {
+      success: false,
+      error: error.message || "Internal server error",
+      status: 500,
+    });
   }
 });
 

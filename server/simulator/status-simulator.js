@@ -43,12 +43,19 @@ async function simulateStatusChange() {
       data: updateData,
     });
 
-    await cacheDelPattern("nodes:*");
-    await cacheDelPattern("totals:*");
+    await cacheDelPattern("nrw:nodes:*");
+    await cacheDelPattern("nrw:totals:*");
 
     console.log(`  [Simulator] ${randomNode.nodeId}: ${randomNode.status} → ${newStatus}`);
 
-    emitStatus(updated.nodeId, updated.zoneId, updated.status, updated.isLocked, updated.currentFlowRate, updated.lastDataAt);
+    emitStatus(
+      updated.nodeId,
+      updated.zoneId,
+      updated.status,
+      updated.isLocked,
+      updated.currentFlowRate,
+      updated.lastDataAt
+    );
   } catch (err) {
     console.error("  [Simulator] Error:", err.message);
   }

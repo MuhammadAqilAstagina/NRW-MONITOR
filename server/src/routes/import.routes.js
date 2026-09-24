@@ -3,6 +3,7 @@ import multer from "multer";
 import { parse } from "csv-parse";
 import { authenticate, requireRole } from "../middleware/auth.js";
 import prisma from "../lib/prisma.js";
+import { cacheDelPattern } from "../lib/redis.js";
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 1024 * 1024 } });
@@ -22,15 +23,17 @@ async function parseCsv(buffer) {
   return records;
 }
 
- function detectTypeFromPrefix(nodeId) {
-  const prefix = nodeId.split('-')[0];
-  return prefix === 'DIST' ? 'IRS' : prefix;
+function detectTypeFromPrefix(nodeId) {
+  const prefix = nodeId.split("-")[0];
+  return prefix === "DIST" ? "IRS" : prefix;
 }
 
 function isSimulationFormat(records) {
   if (!records || records.length === 0) return false;
   const headers = Object.keys(records[0]);
-  return headers.includes('baseFlow') || headers.includes('variance') || headers.includes('profile');
+  return (
+    headers.includes("baseFlow") || headers.includes("variance") || headers.includes("profile")
+  );
 }
 
 function validateHeaders(records) {
@@ -38,19 +41,19 @@ function validateHeaders(records) {
   const simulation = isSimulationFormat(records);
 
   if (simulation) {
-    if (!csvHeaders.includes('nodeId')) {
-      return ['nodeId'];
+    if (!csvHeaders.includes("nodeId")) {
+      return ["nodeId"];
     }
     return [];
   }
 
   const requiredColumns = ["nodeId", "name"];
   const missing = requiredColumns.filter((col) => !csvHeaders.includes(col));
-  
+
   if (!csvHeaders.includes("typeId") && !csvHeaders.includes("typeCode")) {
     missing.push("typeId (or typeCode)");
   }
-  
+
   return missing;
 }
 
@@ -77,7 +80,7 @@ async function createNodeFromRow(row, simulation) {
     return { error: `nodeId "${row.nodeId}" sudah ada` };
   }
 
-  let nodeType = await prisma.nodeType.findFirst({ where: { code: typeCode } });
+  const nodeType = await prisma.nodeType.findFirst({ where: { code: typeCode } });
   if (!nodeType) {
     return { error: `Tipe node "${typeCode}" tidak ditemukan` };
   }
@@ -85,11 +88,15 @@ async function createNodeFromRow(row, simulation) {
   let zone = null;
   if (row.zoneId || row.zoneCode) {
     zone = await prisma.zone.findFirst({
-      where: { id: Number.parseInt(row.zoneId) || undefined, code: row.zoneCode || undefined, deletedAt: null },
+      where: {
+        id: Number.parseInt(row.zoneId) || undefined,
+        code: row.zoneCode || undefined,
+        deletedAt: null,
+      },
     });
   }
 
-   const nodeData = {
+  const nodeData = {
     nodeId: row.nodeId,
     name,
     typeId: nodeType.id,
@@ -100,76 +107,93 @@ async function createNodeFromRow(row, simulation) {
   };
 
   if (row.meterType) {
-    const mt = await prisma.meterType.findFirst({ where: { code: row.meterType, deletedAt: null } });
+    const mt = await prisma.meterType.findFirst({
+      where: { code: row.meterType, deletedAt: null },
+    });
     if (!mt) return { error: `Tipe meter "${row.meterType}" tidak ditemukan` };
     nodeData.meterTypeId = mt.id;
   }
 
-  const node = await prisma.node.create({ data: nodeData });
+  await prisma.node.create({ data: nodeData });
 
   return { created: true };
 }
 
-router.post("/nodes", authenticate, requireRole("ADMIN"), upload.single("file"), async (req, res) => {
-  if (!req.file) {
-    return res.status(400).json({ success: false, error: "File CSV tidak ditemukan" });
-  }
+router.post(
+  "/nodes",
+  authenticate,
+  requireRole("ADMIN"),
+  upload.single("file"),
+  async (req, res) => {
+    if (!req.file) {
+      return res.status(400).json({ success: false, error: "File CSV tidak ditemukan" });
+    }
 
-  let records;
-  try {
-    records = await parseCsv(req.file.buffer);
-  } catch (e) {
-    return res.status(400).json({ success: false, error: "Format CSV tidak valid: " + e.message });
-  }
-
-  if (records.length === 0) {
-    return res.status(400).json({ success: false, error: "CSV kosong atau tidak memiliki data baris" });
-  }
-
-  const missingColumns = validateHeaders(records);
-  if (missingColumns.length > 0) {
-    return res.status(400).json({ success: false, error: `Kolom wajib tidak ditemukan: ${missingColumns.join(", ")}` });
-  }
-
-  const simulation = isSimulationFormat(records);
-  let created = 0;
-  let skipped = 0;
-  const errors = [];
-
-  for (let i = 0; i < records.length; i++) {
+    let records;
     try {
-      const result = await createNodeFromRow(records[i], simulation);
-      if (result.error) {
-        errors.push({ row: i + 2, message: result.error });
-        skipped++;
-      } else {
-        created++;
-      }
+      records = await parseCsv(req.file.buffer);
     } catch (e) {
-      errors.push({ row: i + 2, message: e.message });
-      skipped++;
+      return res
+        .status(400)
+        .json({ success: false, error: "Format CSV tidak valid: " + e.message });
     }
-  }
 
-  if (created > 0) {
-    try {
-      const io = req.app.get("io");
-      if (io) io.emit("node:created", {});
-    } catch {
-      /* ignore */
+    if (records.length === 0) {
+      return res
+        .status(400)
+        .json({ success: false, error: "CSV kosong atau tidak memiliki data baris" });
     }
-  }
 
-  res.json({
-    success: true,
-    data: {
-      total: records.length,
-      created,
-      skipped,
-      errors: errors.slice(0, 50),
-      format: simulation ? "simulation" : "standard",
-    },
-  });
-});
+    const missingColumns = validateHeaders(records);
+    if (missingColumns.length > 0) {
+      return res.status(400).json({
+        success: false,
+        error: `Kolom wajib tidak ditemukan: ${missingColumns.join(", ")}`,
+      });
+    }
+
+    const simulation = isSimulationFormat(records);
+    let created = 0;
+    let skipped = 0;
+    const errors = [];
+
+    for (let i = 0; i < records.length; i++) {
+      try {
+        const result = await createNodeFromRow(records[i], simulation);
+        if (result.error) {
+          errors.push({ row: i + 2, message: result.error });
+          skipped++;
+        } else {
+          created++;
+        }
+      } catch (e) {
+        errors.push({ row: i + 2, message: e.message });
+        skipped++;
+      }
+    }
+
+    if (created > 0) {
+      await cacheDelPattern("nrw:nodes:*");
+      await cacheDelPattern("nrw:totals:*");
+      try {
+        const io = req.app.get("io");
+        if (io) io.emit("node:created", {});
+      } catch {
+        /* ignore */
+      }
+    }
+
+    res.json({
+      success: true,
+      data: {
+        total: records.length,
+        created,
+        skipped,
+        errors: errors.slice(0, 50),
+        format: simulation ? "simulation" : "standard",
+      },
+    });
+  }
+);
 
 export default router;

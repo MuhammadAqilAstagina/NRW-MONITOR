@@ -11,9 +11,7 @@ const router = express.Router();
 router.get("/", async (req, res) => {
   try {
     // Mengambil query dari request, misal: /zones?status=active
-    const { status } = req.query;
-    
-    const cacheKey = CACHE_KEYS.ZONES(status);
+    const cacheKey = CACHE_KEYS.ZONES();
 
     // Try cache first
     const cached = await cacheGet(cacheKey);
@@ -50,7 +48,7 @@ router.post("/", authenticate, requireRole("ADMIN"), async (req, res) => {
     const zone = await zoneService.createZone(req.body, actorId);
 
     // Invalidate cache
-    await cacheDelPattern("zones:*");
+    await cacheDelPattern("nrw:zones:*");
 
     apiResponse(res, { data: zone, status: 201 });
   } catch (error) {
@@ -65,7 +63,7 @@ router.put("/:id", authenticate, requireRole("ADMIN"), async (req, res) => {
     const zone = await zoneService.updateZone(req.params.id, req.body, actorId);
 
     // Invalidate cache
-    await cacheDelPattern("zones:*");
+    await cacheDelPattern("nrw:zones:*");
 
     apiResponse(res, { data: zone });
   } catch (error) {
@@ -80,7 +78,7 @@ router.delete("/:id", authenticate, requireRole("ADMIN"), async (req, res) => {
     const result = await zoneService.deleteZone(req.params.id, actorId);
 
     // Invalidate cache
-    await cacheDelPattern("zones:*");
+    await cacheDelPattern("nrw:zones:*");
 
     apiResponse(res, { data: result });
   } catch (error) {
