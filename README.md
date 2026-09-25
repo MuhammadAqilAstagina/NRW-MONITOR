@@ -299,7 +299,6 @@ Lihat [architecture.md](architecture.md) untuk diagram Mermaid lengkap.
 cd server
 npm test                    # Run all
 npm run test:unit           # Unit only
-npm run test:integration    # Integration
 npm run test:coverage       # With coverage
 
 # Client lint
