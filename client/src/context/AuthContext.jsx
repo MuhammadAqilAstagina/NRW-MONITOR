@@ -38,7 +38,7 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     try {
       await api.post("/auth/logout");
-    } catch (e) {
+    } catch {
       // Ignore
     }
     setUser(null);
@@ -54,7 +54,7 @@ export function AuthProvider({ children }) {
     const initAuth = async () => {
       try {
         await me();
-      } catch (e) {
+      } catch {
         // Not authenticated
       } finally {
         setLoading(false);

@@ -4,7 +4,7 @@ import Modal from "../ui/Modal";
 import Button from "../ui/Button";
 import { useToast } from "../../context/ToastContext";
 
-export default function TopologyWizard({ isOpen, onClose, onCreated, importResult, zoneId }) {
+export default function TopologyWizard({ isOpen, onClose, onCreated, zoneId }) {
   const { showToast } = useToast();
   const [suggestions, setSuggestions] = useState([]);
   const [selected, setSelected] = useState(new Set());

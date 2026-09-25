@@ -907,7 +907,6 @@ export default function DataNodeManagementPanel({
   activeZoneId,
   onNodeEdit,
   onNodeCreate,
-  onImportWithLayout,
 }) {
   const [activeTab, setActiveTab] = useState("nodes");
   const [refreshKey, setRefreshKey] = useState(0);

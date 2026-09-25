@@ -1,7 +1,7 @@
 import { useState, useCallback } from "react";
 import { Button } from "../ui";
 
-export default function CanvasToolbar({ fitView, runAutoLayout, getNodes, getEdges }) {
+export default function CanvasToolbar({ runAutoLayout, getNodes }) {
   const [layoutDirection, setLayoutDirection] = useState("TB");
   const [exporting, setExporting] = useState(false);
 
@@ -18,7 +18,6 @@ export default function CanvasToolbar({ fitView, runAutoLayout, getNodes, getEdg
 
       // Get all nodes bounds for full capture
       const nodes = getNodes ? getNodes() : [];
-      const edges = getEdges ? getEdges() : [];
 
       if (nodes.length === 0) {
         setExporting(false);
@@ -98,7 +97,7 @@ export default function CanvasToolbar({ fitView, runAutoLayout, getNodes, getEdg
     } finally {
       setExporting(false);
     }
-  }, [fitView, getNodes, getEdges, exporting]);
+  }, [getNodes, exporting]);
 
   const handleLayoutVertical = useCallback(() => {
     setLayoutDirection("TB");

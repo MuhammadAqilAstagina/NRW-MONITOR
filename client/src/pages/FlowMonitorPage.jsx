@@ -28,7 +28,7 @@ export default function FlowMonitorPage({ mode = "monitor" }) {
   const { socket, joinZone, leaveZone } = useSocketContext();
   const { showToast } = useToast();
   const navigate = useNavigate();
-  const { logout, connected, isAuthenticated, login } = useAuth();
+  const { logout, connected, isAuthenticated } = useAuth();
   const { theme, toggleTheme } = useTheme();
 
   const [activeZoneId, setActiveZoneId] = useState(
@@ -72,11 +72,7 @@ export default function FlowMonitorPage({ mode = "monitor" }) {
   const pendingAutoLayoutRef = useRef(null);
   const [showDataPanel, setShowDataPanel] = useState(false);
 
-  const [showLogin, setShowLogin] = useState(false);
-  const [loginUser, setLoginUser] = useState("");
-  const [loginPass, setLoginPass] = useState("");
-  const [loginLoading, setLoginLoading] = useState(false);
-  const [status, setStatus] = useState("Connecting...");
+  const [, setStatus] = useState("Connecting...");
   const [lastUpdated, setLastUpdated] = useState(null);
   const lastUpdatedRef = useRef(null);
 

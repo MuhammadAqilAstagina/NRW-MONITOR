@@ -30,7 +30,7 @@ function OverviewTab({ zoneId, totals }) {
       .slice(0, 10);
     try {
       await compute(zoneId || null, startOfMonth, endOfMonth);
-    } catch (e) {
+    } catch {
       // Error handled by hook
     }
   };

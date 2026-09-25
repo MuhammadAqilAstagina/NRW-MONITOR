@@ -1,0 +1,60 @@
+import http from "node:http";
+import { Server } from "socket.io";
+import app from "./app.ts";
+import { setupSocket } from "./sockets/socketHandler.ts";
+import { user as userRepository } from "./repositories/index.ts";
+import { getRedisClient, disconnectRedis } from "./lib/redis.ts";
+import { startSimulator, setSocketIO } from "../simulator/status-simulator.js";
+import dotenv from "dotenv";
+
+dotenv.config();
+
+const PORT = Number(process.env.PORT) || 3001;
+const HOST = "localhost";
+const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
+
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: {
+    origin: CLIENT_URL,
+    methods: ["GET", "POST", "PUT", "DELETE"],
+  },
+});
+
+setupSocket(io);
+app.set("io", io);
+
+(async () => {
+  try {
+    await getRedisClient();
+    console.log("✅ Redis initialized");
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("⚠️ Redis initialization failed:", message);
+  }
+})();
+
+server.listen(PORT, HOST, () => {
+  console.log(`Server running on http://localhost:${PORT}`);
+  userRepository.deleteExpiredSessions().catch(() => {});
+  setInterval(() => userRepository.deleteExpiredSessions().catch(() => {}), 24 * 60 * 60 * 1000);
+
+  if (process.env.SIMULATOR_ENABLED === "true") {
+    setSocketIO(io);
+    startSimulator(15000);
+  }
+});
+
+process.on("SIGINT", async () => {
+  console.log("Shutting down...");
+  await disconnectRedis();
+  process.exit(0);
+});
+
+process.on("SIGTERM", async () => {
+  console.log("Shutting down...");
+  await disconnectRedis();
+  process.exit(0);
+});
+
+export { server, io };
