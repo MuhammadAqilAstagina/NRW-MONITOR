@@ -1,16 +1,24 @@
-import prisma from "../src/lib/prisma.js";
-import { cacheDelPattern } from "../src/lib/redis.js";
+import type { Server } from "socket.io";
+import prisma from "../lib/prisma.ts";
+import { cacheDelPattern } from "../lib/redis.ts";
 
-const STATUS_OPTIONS = ["ONLINE", "ONLINE", "ONLINE", "ONLINE", "OFFLINE", "ERROR"];
+const STATUS_OPTIONS: string[] = ["ONLINE", "ONLINE", "ONLINE", "ONLINE", "OFFLINE", "ERROR"];
 const TICK_INTERVAL = 90000;
 
-let io = null;
+let io: Server | null = null;
 
-function setSocketIO(socketIO) {
+function setSocketIO(socketIO: Server): void {
   io = socketIO;
 }
 
-function emitStatus(nodeId, zoneId, status, isLocked, currentFlowRate, lastDataAt) {
+function emitStatus(
+  nodeId: string,
+  zoneId: number | null,
+  status: string,
+  isLocked: boolean,
+  currentFlowRate: number,
+  lastDataAt: Date | null
+): void {
   if (io && zoneId) {
     io.to("zone:" + zoneId).emit("status:update", {
       nodeId,
@@ -22,7 +30,7 @@ function emitStatus(nodeId, zoneId, status, isLocked, currentFlowRate, lastDataA
   }
 }
 
-async function simulateStatusChange() {
+async function simulateStatusChange(): Promise<void> {
   try {
     const nodes = await prisma.node.findMany({
       where: { deletedAt: null, isLocked: false },
@@ -57,11 +65,11 @@ async function simulateStatusChange() {
       updated.lastDataAt
     );
   } catch (err) {
-    console.error("  [Simulator] Error:", err.message);
+    console.error("  [Simulator] Error:", err instanceof Error ? err.message : String(err));
   }
 }
 
-function startSimulator(interval = TICK_INTERVAL) {
+function startSimulator(interval: number = TICK_INTERVAL): void {
   console.log(`\n🤖 Status Simulator started (interval: ${interval / 1000}s)`);
   console.log("  Nodes with isLocked=false will be randomly toggled between ONLINE/OFFLINE/ERROR");
   console.log("  Auto-reconnect is handled by the client via WebSocket");

@@ -36,8 +36,17 @@ async function getEdges(zoneId?: unknown) {
 }
 
 async function createEdge(input: EdgeInput, _actorId?: ActorId) {
-  const { fromNodeId, toNodeId, label, capacity, direction, diameter, material, length, roughness } =
-    input;
+  const {
+    fromNodeId,
+    toNodeId,
+    label,
+    capacity,
+    direction,
+    diameter,
+    material,
+    length,
+    roughness,
+  } = input;
   if (!fromNodeId || !toNodeId) throw new ValidationError("fromNodeId & toNodeId required");
 
   const existing = await edgeRepository.findByNodes(fromNodeId, toNodeId);

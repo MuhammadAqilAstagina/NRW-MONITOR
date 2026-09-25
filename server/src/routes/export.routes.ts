@@ -25,21 +25,27 @@ const router = express.Router();
  *             schema:
  *               type: string
  */
-router.get("/readings", authenticate, async (req: Request<Record<string, string>>, res: Response) => {
-  try {
-    const { zoneId } = req.query;
-    const csv = await exportService.exportReadingsToCsv(zoneId);
-    res.setHeader("Content-Type", "text/csv");
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="nrw-readings-${new Date().toISOString().slice(0, 10)}.csv"`
-    );
-    res.send(csv);
-  } catch (error) {
-    console.error("Export readings error:", error);
-    res.status(500).json({ success: false, error: error instanceof Error ? error.message : String(error) });
+router.get(
+  "/readings",
+  authenticate,
+  async (req: Request<Record<string, string>>, res: Response) => {
+    try {
+      const { zoneId } = req.query;
+      const csv = await exportService.exportReadingsToCsv(zoneId);
+      res.setHeader("Content-Type", "text/csv");
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="nrw-readings-${new Date().toISOString().slice(0, 10)}.csv"`
+      );
+      res.send(csv);
+    } catch (error) {
+      console.error("Export readings error:", error);
+      res
+        .status(500)
+        .json({ success: false, error: error instanceof Error ? error.message : String(error) });
+    }
   }
-});
+);
 
 /**
  * @swagger
@@ -63,24 +69,30 @@ router.get("/readings", authenticate, async (req: Request<Record<string, string>
  *               type: string
  *               format: binary
  */
-router.get("/nrw-history", authenticate, async (req: Request<Record<string, string>>, res: Response) => {
-  try {
-    const { zoneId } = req.query;
-    const buffer = await exportService.exportNrwHistoryToExcel(zoneId);
-    res.setHeader(
-      "Content-Type",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    );
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="nrw-history-${new Date().toISOString().slice(0, 10)}.xlsx"`
-    );
-    res.send(buffer);
-  } catch (error) {
-    console.error("Export NRW history error:", error);
-    res.status(500).json({ success: false, error: error instanceof Error ? error.message : String(error) });
+router.get(
+  "/nrw-history",
+  authenticate,
+  async (req: Request<Record<string, string>>, res: Response) => {
+    try {
+      const { zoneId } = req.query;
+      const buffer = await exportService.exportNrwHistoryToExcel(zoneId);
+      res.setHeader(
+        "Content-Type",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      );
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="nrw-history-${new Date().toISOString().slice(0, 10)}.xlsx"`
+      );
+      res.send(buffer);
+    } catch (error) {
+      console.error("Export NRW history error:", error);
+      res
+        .status(500)
+        .json({ success: false, error: error instanceof Error ? error.message : String(error) });
+    }
   }
-});
+);
 
 router.get("/nodes", authenticate, async (req: Request<Record<string, string>>, res: Response) => {
   try {
@@ -94,7 +106,9 @@ router.get("/nodes", authenticate, async (req: Request<Record<string, string>>, 
     res.send(csv);
   } catch (error) {
     console.error("Export nodes error:", error);
-    res.status(500).json({ success: false, error: error instanceof Error ? error.message : String(error) });
+    res
+      .status(500)
+      .json({ success: false, error: error instanceof Error ? error.message : String(error) });
   }
 });
 
@@ -109,7 +123,9 @@ router.get("/zones", authenticate, async (req: Request<Record<string, string>>, 
     res.send(csv);
   } catch (error) {
     console.error("Export zones error:", error);
-    res.status(500).json({ success: false, error: error instanceof Error ? error.message : String(error) });
+    res
+      .status(500)
+      .json({ success: false, error: error instanceof Error ? error.message : String(error) });
   }
 });
 

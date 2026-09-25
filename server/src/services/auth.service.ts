@@ -80,7 +80,10 @@ async function validateSession(sessionId: string) {
   return session;
 }
 
-async function changePassword(userId: number | string, { oldPassword, newPassword }: PasswordChangePayload) {
+async function changePassword(
+  userId: number | string,
+  { oldPassword, newPassword }: PasswordChangePayload
+) {
   const user = await userRepository.findById<User>(userId);
   if (!user) {
     throw new NotFoundError("User", userId);

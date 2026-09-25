@@ -100,7 +100,9 @@ async function validateEntity(
   return { valid: errors.length === 0, errors };
 }
 
-async function validateNodeImport(nodes: Array<Record<string, unknown>>): Promise<ValidationResult> {
+async function validateNodeImport(
+  nodes: Array<Record<string, unknown>>
+): Promise<ValidationResult> {
   const errors: ValidationIssue[] = [];
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];

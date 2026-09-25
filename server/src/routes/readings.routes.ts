@@ -17,30 +17,36 @@ router.get("/:nodeId", async (req: Request<Record<string, string>>, res: Respons
   }
 });
 
-router.put("/:nodeId", requireRole("ADMIN"), async (req: Request<Record<string, string>>, res: Response) => {
-  try {
-    const actorId = getActorId(req);
-    const reading = await readingService.upsertReading(req.params.nodeId, req.body, actorId);
+router.put(
+  "/:nodeId",
+  requireRole("ADMIN"),
+  async (req: Request<Record<string, string>>, res: Response) => {
+    try {
+      const actorId = getActorId(req);
+      const reading = await readingService.upsertReading(req.params.nodeId, req.body, actorId);
 
-    await cacheDelPattern("nrw:nodes:*");
-    await cacheDelPattern("nrw:totals:*");
+      await cacheDelPattern("nrw:nodes:*");
+      await cacheDelPattern("nrw:totals:*");
 
-    const io = req.app.get("io");
-    if (io) {
-      const node = await nodeRepository.findById<{ zoneId: number | null }>(Number(req.params.nodeId));
-      if (node?.zoneId) {
-        io.to("zone:" + node.zoneId).emit("reading:updated", reading);
-        io.to("zone:" + node.zoneId).emit("totals:update");
-      } else {
-        io.emit("reading:updated", reading);
-        io.emit("totals:update");
+      const io = req.app.get("io");
+      if (io) {
+        const node = await nodeRepository.findById<{ zoneId: number | null }>(
+          Number(req.params.nodeId)
+        );
+        if (node?.zoneId) {
+          io.to("zone:" + node.zoneId).emit("reading:updated", reading);
+          io.to("zone:" + node.zoneId).emit("totals:update");
+        } else {
+          io.emit("reading:updated", reading);
+          io.emit("totals:update");
+        }
       }
-    }
 
-    apiResponse(res, { data: reading });
-  } catch (error) {
-    handleError(res, error);
+      apiResponse(res, { data: reading });
+    } catch (error) {
+      handleError(res, error);
+    }
   }
-});
+);
 
 export default router;

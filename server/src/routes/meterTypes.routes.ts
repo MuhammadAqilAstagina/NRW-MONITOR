@@ -24,31 +24,43 @@ router.get("/:id", async (req: Request<Record<string, string>>, res: Response) =
   }
 });
 
-router.post("/", requireRole("ADMIN"), async (req: Request<Record<string, string>>, res: Response) => {
-  try {
-    const meterType = await meterTypeService.createMeterType(req.body);
-    apiResponse(res, { data: meterType, status: 201 });
-  } catch (error) {
-    handleError(res, error);
+router.post(
+  "/",
+  requireRole("ADMIN"),
+  async (req: Request<Record<string, string>>, res: Response) => {
+    try {
+      const meterType = await meterTypeService.createMeterType(req.body);
+      apiResponse(res, { data: meterType, status: 201 });
+    } catch (error) {
+      handleError(res, error);
+    }
   }
-});
+);
 
-router.put("/:id", requireRole("ADMIN"), async (req: Request<Record<string, string>>, res: Response) => {
-  try {
-    const meterType = await meterTypeService.updateMeterType(req.params.id, req.body);
-    apiResponse(res, { data: meterType });
-  } catch (error) {
-    handleError(res, error);
+router.put(
+  "/:id",
+  requireRole("ADMIN"),
+  async (req: Request<Record<string, string>>, res: Response) => {
+    try {
+      const meterType = await meterTypeService.updateMeterType(req.params.id, req.body);
+      apiResponse(res, { data: meterType });
+    } catch (error) {
+      handleError(res, error);
+    }
   }
-});
+);
 
-router.delete("/:id", requireRole("ADMIN"), async (req: Request<Record<string, string>>, res: Response) => {
-  try {
-    const result = await meterTypeService.deleteMeterType(req.params.id);
-    apiResponse(res, { data: result });
-  } catch (error) {
-    handleError(res, error);
+router.delete(
+  "/:id",
+  requireRole("ADMIN"),
+  async (req: Request<Record<string, string>>, res: Response) => {
+    try {
+      const result = await meterTypeService.deleteMeterType(req.params.id);
+      apiResponse(res, { data: result });
+    } catch (error) {
+      handleError(res, error);
+    }
   }
-});
+);
 
 export default router;

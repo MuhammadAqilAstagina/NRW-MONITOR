@@ -3,14 +3,7 @@ import type { PrismaClient } from "@prisma/client";
 
 // Nama model yang dipakai repository (harus sinkron dengan schema.prisma)
 export type ModelName =
-  | "node"
-  | "zone"
-  | "edge"
-  | "reading"
-  | "user"
-  | "nrwCalculation"
-  | "nodeType"
-  | "meterType";
+  "node" | "zone" | "edge" | "reading" | "user" | "nrwCalculation" | "nodeType" | "meterType";
 
 /**
  * Delegate model Prisma versi longgar (loose).
@@ -153,9 +146,4 @@ class BaseRepository<K extends ModelName> {
 }
 
 export default BaseRepository;
-export {
-  type LooseModel,
-  type FindManyOptions,
-  type FindFirstOptions,
-  type WriteOptions,
-};
+export { type LooseModel, type FindManyOptions, type FindFirstOptions, type WriteOptions };

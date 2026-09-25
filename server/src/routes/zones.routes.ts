@@ -42,48 +42,63 @@ router.get("/:id", async (req: Request<Record<string, string>>, res: Response) =
 });
 
 // POST /zones - Create zone (admin only)
-router.post("/", authenticate, requireRole("ADMIN"), async (req: Request<Record<string, string>>, res: Response) => {
-  try {
-    const actorId = getActorId(req);
-    const zone = await zoneService.createZone(req.body, actorId);
+router.post(
+  "/",
+  authenticate,
+  requireRole("ADMIN"),
+  async (req: Request<Record<string, string>>, res: Response) => {
+    try {
+      const actorId = getActorId(req);
+      const zone = await zoneService.createZone(req.body, actorId);
 
-    // Invalidate cache
-    await cacheDelPattern("nrw:zones:*");
+      // Invalidate cache
+      await cacheDelPattern("nrw:zones:*");
 
-    apiResponse(res, { data: zone, status: 201 });
-  } catch (error) {
-    handleError(res, error);
+      apiResponse(res, { data: zone, status: 201 });
+    } catch (error) {
+      handleError(res, error);
+    }
   }
-});
+);
 
 // PUT /zones/:id - Update zone (admin only)
-router.put("/:id", authenticate, requireRole("ADMIN"), async (req: Request<Record<string, string>>, res: Response) => {
-  try {
-    const actorId = getActorId(req);
-    const zone = await zoneService.updateZone(req.params.id, req.body, actorId);
+router.put(
+  "/:id",
+  authenticate,
+  requireRole("ADMIN"),
+  async (req: Request<Record<string, string>>, res: Response) => {
+    try {
+      const actorId = getActorId(req);
+      const zone = await zoneService.updateZone(req.params.id, req.body, actorId);
 
-    // Invalidate cache
-    await cacheDelPattern("nrw:zones:*");
+      // Invalidate cache
+      await cacheDelPattern("nrw:zones:*");
 
-    apiResponse(res, { data: zone });
-  } catch (error) {
-    handleError(res, error);
+      apiResponse(res, { data: zone });
+    } catch (error) {
+      handleError(res, error);
+    }
   }
-});
+);
 
 // DELETE /zones/:id - Soft delete zone (admin only)
-router.delete("/:id", authenticate, requireRole("ADMIN"), async (req: Request<Record<string, string>>, res: Response) => {
-  try {
-    const actorId = getActorId(req);
-    const result = await zoneService.deleteZone(req.params.id, actorId);
+router.delete(
+  "/:id",
+  authenticate,
+  requireRole("ADMIN"),
+  async (req: Request<Record<string, string>>, res: Response) => {
+    try {
+      const actorId = getActorId(req);
+      const result = await zoneService.deleteZone(req.params.id, actorId);
 
-    // Invalidate cache
-    await cacheDelPattern("nrw:zones:*");
+      // Invalidate cache
+      await cacheDelPattern("nrw:zones:*");
 
-    apiResponse(res, { data: result });
-  } catch (error) {
-    handleError(res, error);
+      apiResponse(res, { data: result });
+    } catch (error) {
+      handleError(res, error);
+    }
   }
-});
+);
 
 export default router;

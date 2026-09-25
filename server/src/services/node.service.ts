@@ -206,7 +206,12 @@ async function hardDeleteAllSoftDeleted() {
   return { deleted: ids.length };
 }
 
-async function updatePosition(id: number | string, posX: number | string, posY: number | string, _actorId?: ActorId) {
+async function updatePosition(
+  id: number | string,
+  posX: number | string,
+  posY: number | string,
+  _actorId?: ActorId
+) {
   const node = await nodeRepository.findById(id);
   if (!node) throw new NotFoundError("Node", id);
   return nodeRepository.updatePosition(id, posX, posY);

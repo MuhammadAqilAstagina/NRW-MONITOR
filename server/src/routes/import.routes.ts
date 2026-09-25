@@ -163,12 +163,10 @@ router.post(
     try {
       records = await parseCsv(req.file.buffer);
     } catch (e) {
-      return res
-        .status(400)
-        .json({
-          success: false,
-          error: "Format CSV tidak valid: " + (e instanceof Error ? e.message : String(e)),
-        });
+      return res.status(400).json({
+        success: false,
+        error: "Format CSV tidak valid: " + (e instanceof Error ? e.message : String(e)),
+      });
     }
 
     if (records.length === 0) {

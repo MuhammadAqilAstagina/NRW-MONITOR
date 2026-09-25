@@ -81,7 +81,7 @@ const { mockPrisma, mockBcrypt } = vi.hoisted(() => {
         findMany: vi.fn(),
         findUnique: vi.fn(),
       },
-      $transaction: vi.fn((fn) => fn(mockPrisma)),
+      $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma)),
       $queryRaw: vi.fn(),
       $disconnect: vi.fn(),
     },
@@ -105,10 +105,6 @@ vi.mock("bcryptjs", () => ({
     compare: mockBcrypt.compare,
   },
 }));
-
-// Make mocks available globally for tests
-global.mockPrisma = mockPrisma;
-global.mockBcrypt = mockBcrypt;
 
 beforeEach(() => {
   vi.clearAllMocks();

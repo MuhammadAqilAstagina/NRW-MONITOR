@@ -37,17 +37,21 @@ const router = express.Router();
  *                 success: { type: 'boolean' }
  *                 data: { $ref: '#/components/schemas/NrwCalculation' }
  */
-router.post("/compute", requireRole("ADMIN"), async (req: Request<Record<string, string>>, res: Response) => {
-  try {
-    const { zoneId, periodStart, periodEnd } = req.body;
-    if (!periodStart || !periodEnd) throw new ValidationError("periodStart & periodEnd required");
-    const actorId = getActorId(req);
-    const calc = await nrwCalcService.calculateNrw(zoneId, periodStart, periodEnd, actorId);
-    apiResponse(res, { data: calc });
-  } catch (error) {
-    handleError(res, error);
+router.post(
+  "/compute",
+  requireRole("ADMIN"),
+  async (req: Request<Record<string, string>>, res: Response) => {
+    try {
+      const { zoneId, periodStart, periodEnd } = req.body;
+      if (!periodStart || !periodEnd) throw new ValidationError("periodStart & periodEnd required");
+      const actorId = getActorId(req);
+      const calc = await nrwCalcService.calculateNrw(zoneId, periodStart, periodEnd, actorId);
+      apiResponse(res, { data: calc });
+    } catch (error) {
+      handleError(res, error);
+    }
   }
-});
+);
 
 /**
  * @swagger

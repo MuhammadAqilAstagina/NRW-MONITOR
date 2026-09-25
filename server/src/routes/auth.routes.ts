@@ -36,23 +36,27 @@ router.post("/login", async (req: Request<Record<string, string>>, res: Response
   }
 });
 
-router.post("/change-password", authenticate, async (req: Request<Record<string, string>>, res: Response) => {
-  try {
-    const { oldPassword, newPassword } = req.body;
-    if (!oldPassword || !newPassword)
-      throw new ValidationError("oldPassword & newPassword required");
+router.post(
+  "/change-password",
+  authenticate,
+  async (req: Request<Record<string, string>>, res: Response) => {
+    try {
+      const { oldPassword, newPassword } = req.body;
+      if (!oldPassword || !newPassword)
+        throw new ValidationError("oldPassword & newPassword required");
 
-    const { user, sessionId } = await authService.changePassword(req.user!.id, {
-      oldPassword,
-      newPassword,
-    });
-    setSessionCookie(res, sessionId);
+      const { user, sessionId } = await authService.changePassword(req.user!.id, {
+        oldPassword,
+        newPassword,
+      });
+      setSessionCookie(res, sessionId);
 
-    apiResponse(res, { data: { user } });
-  } catch (error) {
-    handleError(res, error);
+      apiResponse(res, { data: { user } });
+    } catch (error) {
+      handleError(res, error);
+    }
   }
-});
+);
 
 router.post("/logout", async (req: Request<Record<string, string>>, res: Response) => {
   try {
@@ -81,16 +85,21 @@ router.get("/me", authenticate, async (req: Request<Record<string, string>>, res
   }
 });
 
-router.post("/admin/reset-password", authenticate, requireRole("ADMIN"), async (req: Request<Record<string, string>>, res: Response) => {
-  try {
-    const { userId, newPassword } = req.body;
-    if (!userId || !newPassword) throw new ValidationError("userId & newPassword required");
+router.post(
+  "/admin/reset-password",
+  authenticate,
+  requireRole("ADMIN"),
+  async (req: Request<Record<string, string>>, res: Response) => {
+    try {
+      const { userId, newPassword } = req.body;
+      if (!userId || !newPassword) throw new ValidationError("userId & newPassword required");
 
-    const result = await authService.adminResetPassword(userId, newPassword);
-    apiResponse(res, { data: result });
-  } catch (error) {
-    handleError(res, error);
+      const result = await authService.adminResetPassword(userId, newPassword);
+      apiResponse(res, { data: result });
+    } catch (error) {
+      handleError(res, error);
+    }
   }
-});
+);
 
 export default router;

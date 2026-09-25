@@ -4,7 +4,7 @@ import app from "./app.ts";
 import { setupSocket } from "./sockets/socketHandler.ts";
 import { user as userRepository } from "./repositories/index.ts";
 import { getRedisClient, disconnectRedis } from "./lib/redis.ts";
-import { startSimulator, setSocketIO } from "../simulator/status-simulator.js";
+import { startSimulator, setSocketIO } from "./simulator/status-simulator.ts";
 import dotenv from "dotenv";
 
 dotenv.config();

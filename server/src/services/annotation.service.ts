@@ -18,14 +18,7 @@ async function getAnnotations(zoneId?: unknown) {
   return prisma.annotation.findMany({ where });
 }
 
-async function createAnnotation({
-  zoneId,
-  posX,
-  posY,
-  width,
-  height,
-  color,
-}: AnnotationPayload) {
+async function createAnnotation({ zoneId, posX, posY, width, height, color }: AnnotationPayload) {
   return prisma.annotation.create({
     data: {
       zoneId: zoneId ? Number(zoneId) : null,

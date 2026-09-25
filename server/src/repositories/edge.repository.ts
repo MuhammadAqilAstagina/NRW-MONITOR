@@ -14,10 +14,7 @@ class EdgeRepository extends BaseRepository<"edge"> {
     super("edge");
   }
 
-  async findByNodes(
-    fromNodeId: number | string,
-    toNodeId: number | string
-  ): Promise<Edge | null> {
+  async findByNodes(fromNodeId: number | string, toNodeId: number | string): Promise<Edge | null> {
     return this.model.findFirst<Edge>({
       where: {
         fromNodeId: Number(fromNodeId),

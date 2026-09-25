@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "type": "module",
   "description": "NRW Monitoring Web App - Server",
-  "main": "src/index.js",
+  "main": "src/index.ts",
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
@@ -13,7 +13,7 @@
     "test:unit": "vitest run src/test/unit/",
     "test:coverage": "vitest run --coverage",
     "lint": "eslint src/",
-    "format": "prettier --write \"src/**/*.{js,json,prisma}\"",
+    "format": "prettier --write \"src/**/*.{ts,json}\" \"vitest.config.ts\"",
     "migrate": "npx prisma migrate dev",
     "seed": "npx prisma db seed",
     "studio": "npx prisma studio",
@@ -50,7 +50,6 @@
     "@types/express": "^5.0.6",
     "@types/multer": "^2.2.0",
     "@types/node": "^26.6.2",
-    "@types/supertest": "^7.2.1",
     "@types/swagger-jsdoc": "^6.0.4",
     "@types/swagger-ui-express": "^4.1.8",
     "@typescript-eslint/eslint-plugin": "^8.70.1",
@@ -59,7 +58,6 @@
     "eslint": "^8.57.1",
     "eslint-config-prettier": "^10.1.8",
     "prettier": "^3.9.9",
-    "supertest": "^7.2.2",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vitest": "^5.0.0"

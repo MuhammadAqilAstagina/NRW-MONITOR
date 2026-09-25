@@ -26,7 +26,7 @@ vi.mock("redis", () => ({
 }));
 
 const { cacheGet, cacheSet, cacheDel, cacheDelPattern, CACHE_TTL, CACHE_KEYS, disconnectRedis } =
-  await import("../../lib/redis.js");
+  await import("../../lib/redis.ts");
 
 describe("redis cache helpers", () => {
   beforeEach(() => {
@@ -152,13 +152,13 @@ describe("redis cache helpers", () => {
     });
 
     it("tidak pernah memanggil client.keys", async () => {
-      const { getRedisClient } = await import("../../lib/redis.js");
+      const { getRedisClient } = await import("../../lib/redis.ts");
       const client = await getRedisClient();
-      expect(client.keys).toBeUndefined();
+      expect(client?.keys).toBeUndefined();
 
       scanMock.mockResolvedValueOnce({ cursor: 0, keys: [] });
       await cacheDelPattern("nrw:nodes:*");
-      expect(client.keys).toBeUndefined();
+      expect(client?.keys).toBeUndefined();
     });
   });
 });
