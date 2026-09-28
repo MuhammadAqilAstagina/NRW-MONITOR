@@ -1,22 +1,16 @@
-import { seedMaster } from './seed.master.js';
-import { seedUsers } from './seed.users.js';
-import { PrismaClient } from '@prisma/client';
+import { seedUsers } from "./seed.users.ts";
+import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 
 async function main() {
-  const mode = process.argv[2] || 'all';
+  const mode = process.argv[2] || "all";
 
   console.log(`\n🚀 Running seed (mode: ${mode})\n`);
 
   try {
-    if (mode === 'all' || mode === 'master') {
-      await seedMaster();
-      console.log('');
-    }
-
-    if (mode === 'all' || mode === 'master' || mode === 'users') {
+    if (mode === "all" || mode === "users") {
       await seedUsers();
-      console.log('');
+      console.log("");
     }
 
     const stats = await prisma.$transaction([
@@ -32,7 +26,7 @@ async function main() {
       prisma.session.count(),
     ]);
 
-    console.log('📊 Database summary:');
+    console.log("📊 Database summary:");
     console.log(`  Zones:           ${stats[0]}`);
     console.log(`  Node Types:      ${stats[1]}`);
     console.log(`  Meter Types:     ${stats[2]}`);
@@ -43,9 +37,9 @@ async function main() {
     console.log(`  NRW Calcs:       ${stats[7]}`);
     console.log(`  Users:           ${stats[8]}`);
     console.log(`  Sessions:        ${stats[9]}`);
-    console.log('\n✅ Seed complete!\n');
+    console.log("\n✅ Seed complete!\n");
   } catch (err) {
-    console.error('❌ Seed failed:', err);
+    console.error("❌ Seed failed:", err);
     process.exit(1);
   } finally {
     await prisma.$disconnect();

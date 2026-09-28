@@ -12,15 +12,15 @@
     "test:watch": "vitest",
     "test:unit": "vitest run src/test/unit/",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src/",
-    "format": "prettier --write \"src/**/*.{ts,json}\" \"vitest.config.ts\"",
+    "lint": "eslint src/ \"prisma/*.ts\"",
+    "format": "prettier --write \"src/**/*.{ts,json}\" \"prisma/*.ts\" \"vitest.config.ts\"",
     "migrate": "npx prisma migrate dev",
     "seed": "npx prisma db seed",
     "studio": "npx prisma studio",
     "generate": "npx prisma generate"
   },
   "prisma": {
-    "seed": "node prisma/seed.all.js"
+    "seed": "tsx prisma/seed.all.ts"
   },
   "keywords": [],
   "author": "",
