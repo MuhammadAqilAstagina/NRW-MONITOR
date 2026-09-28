@@ -5,7 +5,6 @@
 # Plans & Documentation drafts
 plan*.md
 prompt.md
-AGENTS.md
 CODE_REVIEW.md
 
 # CI/CD & Quality

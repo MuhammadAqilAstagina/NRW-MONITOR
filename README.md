@@ -8,15 +8,15 @@ Sistem monitoring **Non-Revenue Water (NRW)** untuk PDAM — memantau aliran air
 
 | Layer | Teknologi |
 |-------|-----------|
-| Frontend | React 19, Vite 8, TailwindCSS 3 |
+| Frontend | React 19, Vite 8, TailwindCSS 3, TypeScript |
 | Diagram | @xyflow/react 12 (React Flow), @dagrejs/dagre (auto-layout) |
 | Grafik | Recharts 3 |
-| Backend | Express 5, Prisma 5 (ORM), MySQL |
+| Backend | Express 5 + TypeScript, Prisma 5 (ORM), MySQL |
 | Real-time | Socket.IO 4 (zone-scoped rooms) |
-| Autentikasi | JWT (access + refresh token), role-based access |
+| Autentikasi | Session-based (cookie httpOnly) + RBAC |
 | Dokumentasi | Swagger UI (OpenAPI 3.0) |
 | Keamanan | helmet, express-rate-limit, CORS |
-| Testing | Vitest, Supertest, Playwright |
+| Testing | Vitest, Playwright |
 
 ---
 
@@ -24,7 +24,7 @@ Sistem monitoring **Non-Revenue Water (NRW)** untuk PDAM — memantau aliran air
 
 ### Prerequisites
 
-- Node.js >= 18
+- Node.js >= 20
 - MySQL >= 8
 - npm atau pnpm
 
@@ -45,10 +45,11 @@ cd ../client && npm install
 Buat file `.env` di folder `server/`:
 
 ```env
-DATABASE_URL="mysql://root:password@localhost:3306/nrw_monitor"
+DATABASE_URL="mysql://root:password@localhost:3307/nrw_monitor"
 PORT=3001
-CLIENT_URL="http://localhost:5173"
-SIMULATOR_API_KEY=your-secret-api-key
+CLIENT_URL="http://localhost:5174"
+REDIS_URL="redis://localhost:6379"
+SIMULATOR_ENABLED=true
 ```
 
 Buat file `.env` di folder `client/` (opsional):
@@ -65,7 +66,8 @@ cd server
 # Push schema ke database
 npx prisma db push
 
-# Seed data (33 nodes, 30 edges, 6 tipe node, 3 tipe meter)
+# Database dipakai apa adanya (sudah berisi data terkini).
+# `npx prisma db seed` saat ini berjalan sebagai entry no-op (seed master sudah dihapus)
 npx prisma db seed
 ```
 
@@ -75,14 +77,15 @@ npx prisma db seed
 # Terminal 1 — Backend (port 3001)
 cd server && npm run dev
 
-# Terminal 2 — Frontend (port 5173)
+# Terminal 2 — Frontend (port 5174)
 cd client && npm run dev
-
-# Terminal 3 — Simulator IoT (opsional)
-cd simulator && npm start
 ```
 
-Buka http://localhost:5173
+Simulator status **built-in** (`server/src/simulator/status-simulator.ts`): set
+`SIMULATOR_ENABLED=true` di `server/.env`, lalu jalankan backend — node akan
+diacak statusnya (ONLINE/OFFLINE/ERROR) dan dikirim via event `status:update`.
+
+Buka http://localhost:5174
 
 ---
 
@@ -90,70 +93,53 @@ Buka http://localhost:5173
 
 ```
 nrw-monitor-app/
-├── client/                     # React frontend
+├── client/                     # React 19 + Vite (TypeScript)
 │   ├── src/
-│   │   ├── api/                # Axios instance, useSocket hook
-│   │   ├── components/         # UI components
-│   │   │   ├── FlowDiagram/    # React Flow diagram + NRWNode
-│   │   │   ├── FlowEdge.jsx    # Animated edge (requestAnimationFrame)
-│   │   │   ├── CanvasToolbar   # Auto-layout + export PNG
-│   │   │   ├── EdgeEditModal   # Edit edge properties
-│   │   │   ├── NodeFormModal   # Multi-step node CRUD wizard
-│   │   │   ├── NodeListPanel   # Daftar node + zoom-to-node
-│   │   │   ├── ReadingFormModal# Input data pembacaan air
-│   │   │   ├── TotalsPanel     # Agregasi metrik NRW
-│   │   │   ├── MasterManagementModal # CRUD Node/Meter Types
-│   │   │   └── ui/             # Reusable primitives (Button, Input, Modal, etc.)
-│   │   ├── context/            # SocketContext provider
-│   │   ├── hooks/              # useSocketEvent custom hook
-│   │   ├── pages/              # Dashboard.jsx
+│   │   ├── api/                # Axios instance + socket helpers
+│   │   ├── components/         # diagram/, ui/, panels/, forms/, charts/, import/, ...
+│   │   ├── context/            # Auth, Socket, Theme, Toast context
+│   │   ├── hooks/              # useNodes, useTotals, useSocketEvent, ...
+│   │   ├── pages/              # FlowMonitorPage, AnalyticsPage, MasterDataPage, ...
 │   │   └── styles/             # Tailwind + CSS custom properties
-│   ├── vite.config.js
-│   └── tailwind.config.js
-├── server/                     # Express backend
+│   ├── e2e/                    # Playwright (auth.spec.js)
+│   └── vite.config.js          # dev port 5174 + proxy ke :3001
+├── server/                     # Express 5 + TypeScript
 │   ├── src/
-│   │   ├── config/             # Swagger config
-│   │   ├── lib/                # Prisma client singleton
-│   │   ├── middleware/          # Auth (JWT, API key, RBAC)
+│   │   ├── config/             # swagger.ts
+│   │   ├── lib/                # prisma.ts, redis.ts
+│   │   ├── middleware/         # auth.ts, errorHandler.ts
+│   │   ├── repositories/       # layer akses data (base + barrel)
 │   │   ├── routes/             # 14 route groups
-│   │   ├── services/           # Business logic
-│   │   ├── sockets/            # Socket.IO handler
-│   │   └── utils/              # Formatters, helpers
+│   │   ├── services/           # business logic
+│   │   ├── simulator/          # status-simulator.ts (built-in)
+│   │   ├── sockets/            # socketHandler.ts
+│   │   ├── types/, utils/      # shared types, formatters, errors
+│   │   └── test/               # Vitest unit tests
 │   ├── prisma/
-│   │   ├── schema.prisma       # 17 models
-│   │   └── seed.js             # Seed data
+│   │   ├── schema.prisma       # 10 models
+│   │   ├── seed.all.ts         # entry seed
+│   │   └── seed.users.ts       # seed user admin
 │   └── .env
-├── simulator/                  # External IoT simulator (CLI)
-│   ├── simulator.js            # Entry point
-│   ├── deviceProfiles.js       # HULU/PIPA/HILIR profiles
-│   └── apiClient.js            # HTTP client + API key auth
-├── plan2.md                    # Documentation
-└── architecture.md             # Mermaid diagrams
+├── docker-compose.yml          # MySQL :3307, Redis :6379
+└── AGENTS.md                   # Panduan proyek untuk AI agents
 ```
 
 ---
 
-## Database Models (17 Models)
+## Database Models (10 Models)
 
 | Model | Deskripsi |
 |-------|-----------|
 | **Zone** | Zona distribusi air (code, name, DMA config) |
-| **DmaConfig** | Konfigurasi DMA per zona (target NRW, pressure threshold, jam operasi) |
 | **NodeType** | Tipe node — code, name, color, category, icon |
 | **MeterType** | Tipe meter — code, name, icon, category |
-| **Node** | Node jaringan distribusi (ID unik, posisi, tipe, zona, SCADA code,SR, flow meter, telemetry real-time) |
+| **Node** | Node jaringan distribusi (ID unik, posisi, tipe, zona, SCADA code, SR, flow meter) |
 | **Reading** | Data pembacaan air per node per periode (produksi, distribusi, billed, pemakaian) |
-| **SensorDevice** | Perangkat IoT sensor (device ID, tipe, protokol, firmware, baterai) |
-| **TelemetryLog** | Log telemetry real-time (flowRate, pressure, temperature, pumpStatus, quality) |
-| **TelemetryAggregate** | Agregasi telemetry per periode (avg/min/max flow/pressure, uptime) |
-| **ManualReading** | Input manual operator (override flow/pressure, alasan, catatan) |
-| **AuditLog** | Jejak audit (entity, action, old/new data, actor, IP) |
-| **ApiToken** | Token API untuk service-to-service |
-| **User** | Pengguna sistem (username, password, role ADMIN) |
-| **Session** | Sesi refresh token |
 | **Edge** | Koneksi pipa antar node (label, kapasitas, diameter, arah) |
 | **Annotation** | Anotasi visual di diagram |
 | **NrwCalculation** | Hasil perhitungan NRW per zona per periode |
+| **User** | Pengguna sistem (username, password, role) |
+| **Session** | Sesi login (cookie httpOnly) |
 
 ---
 
@@ -167,33 +153,34 @@ nrw-monitor-app/
 
 | Endpoint | Methods | Auth | Deskripsi |
 |----------|---------|------|-----------|
-| `/api/auth` | POST `/login`, `/refresh`, `/logout`, `/change-password`, GET `/me` | Public + JWT | Autentikasi |
+| `/api/auth` | POST `/login`, `/logout`, `/change-password`, `/admin/reset-password`, GET `/me` | Public + Session | Autentikasi |
 | `/api/zones` | GET, POST, PUT /:id, DELETE /:id | Optional | CRUD zona |
-| `/api/nodes` | GET, POST, PUT /:id, DELETE /:id, PUT /:id/position | Optional | CRUD node + position |
+| `/api/nodes` | GET, POST, PUT /:id, DELETE /:id, PUT /:id/position, POST /positions/batch | Optional | CRUD node + position |
 | `/api/node-types` | GET, POST, PUT /:id, DELETE /:id | Optional | CRUD tipe node |
 | `/api/meter-types` | GET, POST, PUT /:id, DELETE /:id | Optional | CRUD tipe meter |
 | `/api/edges` | GET, POST, PUT /:id, DELETE /:id | Optional | CRUD koneksi pipa |
 | `/api/readings` | GET /:nodeId, PUT /:nodeId | Optional | Data pembacaan |
 | `/api/totals` | GET | Optional | Agregasi NRW |
 | `/api/annotations` | GET, POST, PUT /:id, DELETE /:id | Optional | Anotasi visual |
-| `/api/positions` | POST | Optional | Batch update posisi |
-| `/api/telemetry` | POST `/ingest`, GET `/history/:nodeId` | API Key / Optional | Telemetry IoT |
-| `/api/nrw-calculations` | POST `/compute`, GET `/history`, GET `/thresholds/status` | ADMIN / Public | Perhitungan NRW |
-| `/api/audit` | GET | ADMIN | Jejak audit |
+| `/api/nrw-calculations` | POST `/compute` (ADMIN), GET `/history` | Mixed | Perhitungan NRW |
+| `/api/validation` | POST `/check`, GET `/data-quality/summary` | ADMIN | Validasi kualitas data |
 | `/api/import` | POST `/nodes` | ADMIN | Import CSV node |
-| `/api/export` | GET `/readings`, GET `/nrw-history` | Public | Export CSV/Excel |
+| `/api/export` | GET `/readings`, `/nrw-history`, `/nodes`, `/zones` | Session | Export CSV/Excel |
 | `/api/health` | GET | Public | Health check |
 
 ### Socket.IO Events
 
 | Event | Direction | Payload | Deskripsi |
 |-------|-----------|---------|-----------|
-| `join:zone` | Client → Server | zoneId | Masuk room zona |
-| `leave:zone` | Client → Server | zoneId | Keluar room zona |
-| `telemetry:update` | Server → Client | { nodeId, flowRate, pressure, pumpStatus } | Data telemetry real-time |
+| `join:zone` / `leave:zone` | Client → Server | zoneId | Masuk/keluar room zona |
+| `node:reconnect` / `nodes:reconnect` | Client → Server | nodeId(s) | Minta update ulang node |
 | `node:created/updated/deleted` | Server → Client | Node object | Perubahan node |
+| `node:position` / `nodes:positions` | Server → Client | posisi node | Update posisi diagram |
 | `edge:created/updated/deleted` | Server → Client | Edge object | Perubahan edge |
+| `annotation:created/updated/deleted` | Server → Client | Annotation | Anotasi visual |
 | `reading:updated` | Server → Client | Reading object | Pembacaan diperbarui |
+| `totals:update` | Server → Client | — | Agregasi totals berubah |
+| `status:update` | Server → Client | { nodeId, status, isLocked, currentFlowRate, lastDataAt } | Status node berubah (simulator) |
 
 ---
 
@@ -203,21 +190,11 @@ nrw-monitor-app/
 
 | Variable | Default | Deskripsi |
 |----------|---------|-----------|
-| `DATABASE_URL` | — | MySQL connection string |
+| `DATABASE_URL` | — | MySQL connection string (port **3307**) |
 | `PORT` | 3001 | Port server |
-| `CLIENT_URL` | http://localhost:5173 | CORS origin |
-| `SIMULATOR_API_KEY` | — | API key untuk simulator |
-| `JWT_SECRET` | — | Secret key JWT |
-| `JWT_REFRESH_SECRET` | — | Secret key refresh token |
-
-### Environment Variables (Simulator)
-
-| Variable | Default | Deskripsi |
-|----------|---------|-----------|
-| `API_URL` | http://localhost:3001 | Backend URL |
-| `SIMULATOR_API_KEY` | — | API key (match server) |
-| `SIMULATION_INTERVAL` | 3000 | Interval ms antar telemetry |
-| `ZONE_IDS` | (all) | Filter zona (comma-separated) |
+| `CLIENT_URL` | http://localhost:5174 | CORS origin |
+| `REDIS_URL` | redis://localhost:6379 | Redis connection |
+| `SIMULATOR_ENABLED` | — | `true` = aktifkan simulator status built-in |
 
 ---
 
@@ -237,13 +214,11 @@ nrw-monitor-app/
 - Filter per zona
 - Threshold alert (DMA config)
 
-### 3. IoT Telemetry Simulation
-- Simulator mandiri (external CLI script)
-- Device profiles: HULU (sumber), PIPA (pipa), HILIR (konsumen)
-- Generate data realistis: flowRate, pressure, pumpStatus
-- Daily pattern (peak hours 6-18)
-- Configurable interval (1s/3s/5s/10s)
-- Visual: node badge ON/OFF/ERROR, edge animation
+### 3. Status Simulation (Built-in)
+- Simulator di `server/src/simulator/status-simulator.ts`, aktif via `SIMULATOR_ENABLED=true`
+- Node dengan `isLocked=false` diacak statusnya: ONLINE / OFFLINE / ERROR
+- Update dikirim via Socket.IO event `status:update` + invalidasi cache Redis
+- Interval fleksibel (default 90s; dev 15s)
 
 ### 4. Node Detail Panel
 - Hover/select node → toolbar detail
@@ -257,7 +232,7 @@ nrw-monitor-app/
 - CRUD via MasterManagementModal
 
 ### 6. Authentication & Authorization
-- JWT access + refresh token
+- Session-based auth (cookie httpOnly) + RBAC
 - Role-based: ADMIN only untuk write operations
 - Password change, session management
 
@@ -275,14 +250,12 @@ nrw-monitor-app/
 
 ## Architecture
 
-Lihat [architecture.md](architecture.md) untuk diagram Mermaid lengkap.
-
 ```
-[Browser :5173]
+[Browser :5174]
     ├── React SPA (Socket.IO client)
-    │   ├── Dashboard → FlowDiagram (React Flow + Dagre)
-    │   ├── NRWNode (telemetry badge)
-    │   └── FlowEdge (animated)
+    │   ├── Pages (FlowMonitor, Analytics, MasterData)
+    │   ├── FlowDiagram (React Flow + Dagre)
+    │   └── NRWNode (status badge)
     └── Vite Proxy → [Server :3001]
                         ├── Express + Middleware
                         ├── 14 API Route Groups
