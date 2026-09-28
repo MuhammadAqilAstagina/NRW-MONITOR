@@ -4,6 +4,7 @@ import type { User } from "@prisma/client";
 import { UnauthorizedError, ValidationError, NotFoundError } from "../utils/errors.ts";
 import { user as userRepository } from "../repositories/index.ts";
 
+// session expiry in days
 const SESSION_EXPIRY_DAYS = 7;
 
 interface LoginPayload {
@@ -34,6 +35,7 @@ function hasRole(userRole: string, ...allowedRoles: string[]): boolean {
   return allowedRoles.some((role) => userLevel >= (hierarchy[role] || 0));
 }
 
+// login function that returns user info and session id
 async function login({ username, password }: LoginPayload, _req: unknown = {}) {
   const user = await userRepository.findByUsername(username);
   if (!user) {
@@ -63,6 +65,7 @@ async function login({ username, password }: LoginPayload, _req: unknown = {}) {
   };
 }
 
+//validate session function that returns user info if session is valid
 async function validateSession(sessionId: string) {
   if (!sessionId) throw new UnauthorizedError("Session ID required");
 
@@ -80,6 +83,7 @@ async function validateSession(sessionId: string) {
   return session;
 }
 
+// change password function that returns user info and new session id
 async function changePassword(
   userId: number | string,
   { oldPassword, newPassword }: PasswordChangePayload
@@ -123,6 +127,7 @@ async function changePassword(
   };
 }
 
+// logout function that deletes the session
 async function logout(sessionId?: string | null) {
   if (sessionId) {
     await userRepository.deleteSession(sessionId);
@@ -138,7 +143,16 @@ async function getMe(userId: number | string) {
   return sanitizeUser(user);
 }
 
-async function adminResetPassword(targetUserId: number | string, newPassword: string) {
+interface AdminResetOptions {
+  forceChange?: boolean;
+  currentUserId?: number | string;
+}
+
+async function adminResetPassword(
+  targetUserId: number | string,
+  newPassword: string,
+  options: AdminResetOptions = {}
+): Promise<{ success: boolean; message: string; sessionId?: string }> {
   if (!newPassword || newPassword.length < 6) {
     throw new ValidationError("Password must be at least 6 characters");
   }
@@ -152,13 +166,35 @@ async function adminResetPassword(targetUserId: number | string, newPassword: st
 
   await userRepository.update(targetUserId, {
     passwordHash,
-    isFirstLogin: true,
+    isFirstLogin: options.forceChange === true,
     lastPasswordChangeAt: new Date(),
   });
 
   await userRepository.deleteAllUserSessions(targetUserId);
 
+  // Self-reset: sesi admin sendiri ikut terhapus di atas — terbitkan sesi baru
+  // agar tetap login (pola sama dengan changePassword).
+  const isSelf =
+    options.currentUserId !== undefined && String(options.currentUserId) === String(targetUserId);
+
+  if (isSelf) {
+    const sessionId = generateSessionId();
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + SESSION_EXPIRY_DAYS);
+    await userRepository.createSession(user.id, sessionId, expiresAt);
+    return {
+      success: true,
+      message: `Password for ${user.username} has been reset`,
+      sessionId,
+    };
+  }
+
   return { success: true, message: `Password for ${user.username} has been reset` };
+}
+
+async function getUsers() {
+  const users = await userRepository.findMany<User>();
+  return users.map(sanitizeUser);
 }
 
 function sanitizeUser(user: User) {
@@ -166,4 +202,13 @@ function sanitizeUser(user: User) {
   return safe;
 }
 
-export { hasRole, login, validateSession, changePassword, adminResetPassword, logout, getMe };
+export {
+  hasRole,
+  login,
+  validateSession,
+  changePassword,
+  adminResetPassword,
+  getUsers,
+  logout,
+  getMe,
+};

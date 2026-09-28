@@ -85,16 +85,29 @@ router.get("/me", authenticate, async (req: Request<Record<string, string>>, res
   }
 });
 
+router.get("/users", authenticate, requireRole("ADMIN"), async (_req: Request, res: Response) => {
+  try {
+    const users = await authService.getUsers();
+    apiResponse(res, { data: users });
+  } catch (error) {
+    handleError(res, error);
+  }
+});
+
 router.post(
   "/admin/reset-password",
   authenticate,
   requireRole("ADMIN"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
-      const { userId, newPassword } = req.body;
+      const { userId, newPassword, forceChange } = req.body;
       if (!userId || !newPassword) throw new ValidationError("userId & newPassword required");
 
-      const result = await authService.adminResetPassword(userId, newPassword);
+      const result = await authService.adminResetPassword(userId, newPassword, {
+        forceChange: forceChange === true,
+        currentUserId: req.user!.id,
+      });
+      if (result.sessionId) setSessionCookie(res, result.sessionId);
       apiResponse(res, { data: result });
     } catch (error) {
       handleError(res, error);

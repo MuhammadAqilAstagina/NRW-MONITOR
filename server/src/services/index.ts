@@ -10,6 +10,7 @@ import {
   validateSession,
   changePassword,
   adminResetPassword,
+  getUsers,
   logout,
   getMe,
 } from "./auth.service.ts";
@@ -68,6 +69,7 @@ export const auth = {
   validateSession,
   changePassword,
   adminResetPassword,
+  getUsers,
   logout,
   getMe,
 };

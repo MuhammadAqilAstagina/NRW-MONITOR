@@ -12,6 +12,7 @@ import ErrorBoundary from "./components/ui/ErrorBoundary";
 const FlowMonitorPage = lazy(() => import("./pages/FlowMonitorPage"));
 const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage"));
 const MasterDataPage = lazy(() => import("./pages/MasterDataPage"));
+const UsersPage = lazy(() => import("./pages/UsersPage"));
 const NodeTypesPage = lazy(() => import("./pages/masterdata/NodeTypesPage"));
 const MeterTypesPage = lazy(() => import("./pages/masterdata/MeterTypesPage"));
 const TopologyPage = lazy(() => import("./pages/masterdata/TopologyPage"));
@@ -75,6 +76,14 @@ const AppRoutes = () => {
           element={
             <ProtectedRoute requiredRole="ADMIN">
               <TopologyPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/dashboard/users"
+          element={
+            <ProtectedRoute requiredRole="ADMIN">
+              <UsersPage />
             </ProtectedRoute>
           }
         />

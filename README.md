@@ -153,7 +153,7 @@ nrw-monitor-app/
 
 | Endpoint | Methods | Auth | Deskripsi |
 |----------|---------|------|-----------|
-| `/api/auth` | POST `/login`, `/logout`, `/change-password`, `/admin/reset-password`, GET `/me` | Public + Session | Autentikasi |
+| `/api/auth` | POST `/login`, `/logout`, `/change-password`, `/admin/reset-password` (opsional `forceChange`), GET `/me`, GET `/users` (ADMIN) | Public + Session + RBAC | Autentikasi & daftar user |
 | `/api/zones` | GET, POST, PUT /:id, DELETE /:id | Optional | CRUD zona |
 | `/api/nodes` | GET, POST, PUT /:id, DELETE /:id, PUT /:id/position, POST /positions/batch | Optional | CRUD node + position |
 | `/api/node-types` | GET, POST, PUT /:id, DELETE /:id | Optional | CRUD tipe node |

@@ -367,7 +367,9 @@ const FlowMonitorPage = ({ mode = "monitor" }: { mode?: "monitor" | "dashboard" 
 
       {/* Sidebar Panel */}
       <div
-        className={`flex-shrink-0 bg-bg-sidebar border-r border-border flex flex-col overflow-hidden transition-all duration-300 ${sidebarExpanded ? "w-68" : "w-0"}`}
+        className={`flex-shrink-0 bg-bg-sidebar border-r border-border flex flex-col overflow-hidden transition-all duration-300 ${
+          sidebarExpanded ? "w-68" : "w-0"
+        }`}
       >
         <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4">
           {isAdmin && (
@@ -511,6 +513,7 @@ const FlowMonitorPage = ({ mode = "monitor" }: { mode?: "monitor" | "dashboard" 
               🗂️ Master Data
             </a>
           )}
+
           {isAdmin && (
             <a
               href="/dashboard/analytics"
@@ -543,7 +546,16 @@ const FlowMonitorPage = ({ mode = "monitor" }: { mode?: "monitor" | "dashboard" 
 
         {/* Top-left: monitor logout/View Mode */}
         {isAdmin && (
-          <div className="absolute left-4 top-4 z-20">
+          <div className="absolute left-4 top-4 z-20 flex gap-4">
+            {/* user */}
+            <a
+              href="/dashboard/users"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-bg-card rounded-lg shadow-panel border border-border text-xs font-semibold text-text-primary hover:bg-bg-hover transition-colors no-underline"
+            >
+              👥 Users
+            </a>
+
+            {/* logout */}
             <button
               onClick={async () => {
                 await logout();
