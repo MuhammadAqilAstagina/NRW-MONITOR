@@ -162,7 +162,7 @@ nrw-monitor-app/
 | `/api/readings` | GET /:nodeId, PUT /:nodeId | Optional | Data pembacaan |
 | `/api/totals` | GET | Optional | Agregasi NRW |
 | `/api/annotations` | GET, POST, PUT /:id, DELETE /:id | Optional | Anotasi visual |
-| `/api/nrw-calculations` | POST `/compute` (ADMIN), GET `/history` | Mixed | Perhitungan NRW |
+| `/api/nrw-calculations` | POST `/compute` (ADMIN), GET `/history`, GET `/thresholds/status` | Mixed | Perhitungan NRW |
 | `/api/validation` | POST `/check`, GET `/data-quality/summary` | ADMIN | Validasi kualitas data |
 | `/api/import` | POST `/nodes` | ADMIN | Import CSV node |
 | `/api/export` | GET `/readings`, `/nrw-history`, `/nodes`, `/zones` | Session | Export CSV/Excel |

@@ -179,6 +179,7 @@ function DetailPanel({
   const { showToast } = useToast();
 
   const typeName = raw?.type?.name || "";
+  const typeDesc = raw?.type?.description || "";
   const id = raw?.id;
   const isMini = mode === "mini";
   const description = raw?.description || "";
@@ -288,6 +289,20 @@ function DetailPanel({
           </button>
         )}
       </div>
+
+      {typeDesc && (
+        <div
+          style={{
+            padding: "5px 14px",
+            fontSize: 10,
+            fontStyle: "italic",
+            color: "var(--text-muted)",
+            borderBottom: "1px solid var(--border)",
+          }}
+        >
+          {typeDesc}
+        </div>
+      )}
 
       {!isMini && (
         <div style={{ padding: "10px 14px" }}>

@@ -57,7 +57,7 @@ export interface NodeData {
   deletedAt: string | null;
 }
 
-export function useNodes(zoneId?: number | string | null) {
+export function useNodes(zoneId?: number | string | null, refreshKey?: number) {
   const [nodes, setNodes] = useState<NodeData[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +78,7 @@ export function useNodes(zoneId?: number | string | null) {
 
   useEffect(() => {
     fetchNodes();
-  }, [fetchNodes]);
+  }, [fetchNodes, refreshKey]);
 
   return { nodes, loading, error, refetch: fetchNodes };
 }

@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback, useRef, lazy, Suspense, type ChangeEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api/axios";
-import { useZones, useNodeTypes, useMeterTypes, useTotals } from "../hooks";
+import { useZones, useNodeTypes, useMeterTypes, useTotals, useNodes } from "../hooks";
 import { useLatestNrw } from "../hooks/useLatestNrw";
 import type { NodeData } from "../hooks/useNodes";
 import FlowDiagram, { type FlowDiagramHandle } from "../components/diagram/FlowDiagram";
 import TotalsPanel from "../components/panels/TotalsPanel";
+import NodeTypeLegend from "../components/panels/NodeTypeLegend";
 import { useSocketContext, type StatusUpdatePayload } from "../context/SocketContext";
 import { useSocketEvent } from "../hooks/useSocketEvent";
 import { useToast } from "../context/ToastContext";
@@ -63,6 +64,7 @@ const FlowMonitorPage = ({ mode = "monitor" }: { mode?: "monitor" | "dashboard" 
   } = useTotals(activeZoneId, refreshKey);
 
   const { nodeTypes } = useNodeTypes();
+  const { nodes: zoneNodes } = useNodes(activeZoneId, refreshKey);
   const { meterTypes } = useMeterTypes();
   const { nrw } = useLatestNrw(activeZoneId);
 
@@ -436,6 +438,8 @@ const FlowMonitorPage = ({ mode = "monitor" }: { mode?: "monitor" | "dashboard" 
             refetch={refetchTotals}
             nrw={isMonitor || isAdmin ? nrw : undefined}
           />
+
+          {activeZoneId && <NodeTypeLegend nodes={zoneNodes} nodeTypes={nodeTypes} />}
 
           {/* {isMonitor && (
             <div className="flex flex-col gap-2">

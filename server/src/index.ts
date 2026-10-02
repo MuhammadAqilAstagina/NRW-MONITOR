@@ -9,9 +9,9 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
-const PORT = Number(process.env.PORT) || 3001;
-const HOST = "localhost";
-const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
+const PORT = Number(process.env.PORT);
+const HOST = "0.0.0.0";
+const CLIENT_URL = process.env.CLIENT_URL;
 
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -35,7 +35,8 @@ app.set("io", io);
 })();
 
 server.listen(PORT, HOST, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+  console.log(`Server running on http://${HOST}:${PORT}`);
+  console.log(`Bisa diakses di jaringan lokal lewat IP komputer Anda pada port ${PORT}`);
   userRepository.deleteExpiredSessions().catch(() => {});
   setInterval(() => userRepository.deleteExpiredSessions().catch(() => {}), 24 * 60 * 60 * 1000);
 

@@ -59,6 +59,7 @@ import {
 } from "./nodeType.service.ts";
 import { getNrwHistory, calculateNrw } from "./nrwCalculation.service.ts";
 import { getReadings, getReadingByNodeId, upsertReading } from "./reading.service.ts";
+import { getZoneThresholdStatus } from "./threshold.service.ts";
 import { validateNodeImport } from "./validation.service.ts";
 import { getZones, getZoneById, createZone, updateZone, deleteZone } from "./zone.service.ts";
 
@@ -118,5 +119,6 @@ export const nodeType = {
 };
 export const nrwCalculation = { getNrwHistory, calculateNrw };
 export const reading = { getReadings, getReadingByNodeId, upsertReading };
+export const threshold = { getZoneThresholdStatus };
 export const validation = { validateNodeImport };
 export const zone = { getZones, getZoneById, createZone, updateZone, deleteZone };

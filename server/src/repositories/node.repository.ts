@@ -27,7 +27,7 @@ class NodeRepository extends BaseRepository<"node"> {
     return this.findMany({
       where: { zoneId: Number(zoneId), ...where },
       include: {
-        type: { select: { id: true, code: true, name: true, color: true } },
+        type: { select: { id: true, code: true, name: true, color: true, description: true } },
         meterType: { select: { id: true, code: true, name: true, icon: true } },
         reading: { select: { produksi: true, distribusi: true, billed: true, pemakaian: true } },
         zone: { select: { id: true, name: true, code: true } },
@@ -41,7 +41,7 @@ class NodeRepository extends BaseRepository<"node"> {
     return this.findMany({
       where,
       include: {
-        type: { select: { id: true, code: true, name: true, color: true } },
+        type: { select: { id: true, code: true, name: true, color: true, description: true } },
         meterType: { select: { id: true, code: true, name: true, icon: true } },
         reading: {
           select: {
@@ -62,7 +62,7 @@ class NodeRepository extends BaseRepository<"node"> {
     const { include = {} } = options;
     return this.findById(id, {
       include: {
-        type: { select: { id: true, code: true, name: true, color: true } },
+        type: { select: { id: true, code: true, name: true, color: true, description: true } },
         meterType: { select: { id: true, code: true, name: true, icon: true } },
         reading: {
           select: {
