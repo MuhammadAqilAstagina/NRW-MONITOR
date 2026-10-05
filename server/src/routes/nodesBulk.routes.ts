@@ -43,12 +43,8 @@ router.post(
               zoneId: data.zoneId ? Number(data.zoneId) : null,
               location: data.location || null,
               description: data.description || null,
-              sr: data.sr !== null && data.sr !== undefined ? Number(data.sr) : null,
-              maxFlowMeter:
-                data.maxFlowMeter !== null && data.maxFlowMeter !== undefined
-                  ? Number(data.maxFlowMeter)
-                  : null,
-              scadaCode: data.scadaCode || null,
+               sr: data.sr !== null && data.sr !== undefined ? Number(data.sr) : null,
+               scadaCode: data.scadaCode || null,
               posX: data.posX !== null && data.posX !== undefined ? Number(data.posX) : null,
               posY: data.posY !== null && data.posY !== undefined ? Number(data.posY) : null,
             },

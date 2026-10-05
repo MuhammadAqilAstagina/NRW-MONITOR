@@ -20,11 +20,10 @@ interface NodePayload {
   location?: string | null;
   description?: string | null;
   sr?: unknown;
-  maxFlowMeter?: unknown;
   scadaCode?: string | null;
   posX?: unknown;
   posY?: unknown;
-  currentFlowRate?: unknown;
+  lps?: unknown;
   currentPressure?: unknown;
 }
 
@@ -56,7 +55,6 @@ async function createNode(data: NodePayload, _actorId?: ActorId) {
     location,
     description,
     sr,
-    maxFlowMeter,
     scadaCode,
     posX,
     posY,
@@ -85,7 +83,6 @@ async function createNode(data: NodePayload, _actorId?: ActorId) {
         location: location || null,
         description: description || null,
         sr: safeFloat(sr),
-        maxFlowMeter: safeFloat(maxFlowMeter),
         scadaCode: scadaCode || null,
         posX: safeFloat(posX) || 0,
         posY: safeFloat(posY) || 0,
@@ -119,9 +116,8 @@ function buildNodeUpdateData(data: NodePayload) {
     location,
     description,
     sr,
-    maxFlowMeter,
     scadaCode,
-    currentFlowRate,
+    lps,
     currentPressure,
   } = data;
   const updateData: Record<string, unknown> = {};
@@ -134,9 +130,8 @@ function buildNodeUpdateData(data: NodePayload) {
   if (location !== undefined) updateData.location = location;
   if (description !== undefined) updateData.description = description;
   if (sr !== undefined) updateData.sr = safeFloat(sr);
-  if (maxFlowMeter !== undefined) updateData.maxFlowMeter = safeFloat(maxFlowMeter);
   if (scadaCode !== undefined) updateData.scadaCode = scadaCode || null;
-  if (currentFlowRate !== undefined) updateData.currentFlowRate = safeFloat(currentFlowRate);
+  if (lps !== undefined) updateData.lps = safeFloat(lps);
   if (currentPressure !== undefined) updateData.currentPressure = safeFloat(currentPressure);
   return updateData;
 }

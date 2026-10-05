@@ -16,7 +16,7 @@ function emitStatus(
   zoneId: number | null,
   status: string,
   isLocked: boolean,
-  currentFlowRate: number,
+  lps: number,
   lastDataAt: Date | null
 ): void {
   if (io && zoneId) {
@@ -24,7 +24,7 @@ function emitStatus(
       nodeId,
       status,
       isLocked,
-      currentFlowRate,
+      lps,
       lastDataAt: lastDataAt?.toISOString() || null,
     });
   }
@@ -61,7 +61,7 @@ async function simulateStatusChange(): Promise<void> {
       updated.zoneId,
       updated.status,
       updated.isLocked,
-      updated.currentFlowRate,
+      updated.lps,
       updated.lastDataAt
     );
   } catch (err) {

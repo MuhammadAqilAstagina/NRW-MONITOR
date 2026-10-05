@@ -33,11 +33,6 @@ const rules: Record<string, ValidationRule[]> = {
       message: "SR harus >= 0",
     },
     {
-      field: "maxFlowMeter",
-      validate: (v) => v == null || (v as number) >= 0,
-      message: "Max flow meter harus >= 0",
-    },
-    {
       field: "scadaCode",
       validate: async (v, ctx) => {
         if (!v) return true;

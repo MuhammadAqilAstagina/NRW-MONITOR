@@ -157,39 +157,39 @@ const FlowMonitorPage = ({ mode = "monitor" }: { mode?: "monitor" | "dashboard" 
     "status:update",
     useCallback(
       (payload: StatusUpdatePayload) => {
-        const { nodeId, status, isLocked, currentFlowRate, lastDataAt } =
-          payload || ({} as StatusUpdatePayload);
-        if (status === "OFFLINE" || status === "ERROR") {
-          const endTime = batchEndTimeRef.current || Date.now() + BATCH_INTERVAL;
-          setRetryTimers((prev) => ({ ...prev, [nodeId]: endTime }));
-          if (flowDiagramRef.current?.updateNodeStatus && nodeId) {
-            flowDiagramRef.current.updateNodeStatus(
-              nodeId,
-              status,
-              isLocked,
-              currentFlowRate,
-              lastDataAt,
-              endTime
-            );
-          }
-          if (isMonitor) updateLastUpdated();
-          showToast(`${nodeId} offline — auto-retry dalam 60 detik`, "warning");
-        } else if (status === "ONLINE") {
-          setRetryTimers((prev) => {
-            const next = { ...prev };
-            delete next[nodeId];
-            return next;
-          });
-          if (flowDiagramRef.current?.updateNodeStatus && nodeId) {
-            flowDiagramRef.current.updateNodeStatus(
-              nodeId,
-              status,
-              isLocked,
-              currentFlowRate,
-              lastDataAt,
-              null
-            );
-          }
+const { nodeId, status, isLocked, lps, lastDataAt } =
+      payload || ({} as StatusUpdatePayload);
+    if (status === "OFFLINE" || status === "ERROR") {
+      const endTime = batchEndTimeRef.current || Date.now() + BATCH_INTERVAL;
+      setRetryTimers((prev) => ({ ...prev, [nodeId]: endTime }));
+      if (flowDiagramRef.current?.updateNodeStatus && nodeId) {
+        flowDiagramRef.current.updateNodeStatus(
+          nodeId,
+          status,
+          isLocked,
+          lps,
+          lastDataAt,
+          endTime
+        );
+      }
+      if (isMonitor) updateLastUpdated();
+      showToast(`${nodeId} offline — auto-retry dalam 60 detik`, "warning");
+    } else if (status === "ONLINE") {
+      setRetryTimers((prev) => {
+        const next = { ...prev };
+        delete next[nodeId];
+        return next;
+      });
+      if (flowDiagramRef.current?.updateNodeStatus && nodeId) {
+        flowDiagramRef.current.updateNodeStatus(
+          nodeId,
+          status,
+          isLocked,
+          lps,
+          lastDataAt,
+          null
+        );
+      }
           if (isMonitor) updateLastUpdated();
           showToast(`${nodeId} kembali online`, "success");
           debouncedRefresh();
@@ -269,14 +269,14 @@ const FlowMonitorPage = ({ mode = "monitor" }: { mode?: "monitor" | "dashboard" 
       const next = { ...prev };
       for (const node of offlineNodes) {
         next[node.nodeId] = endTime;
-        flowDiagramRef.current?.updateNodeStatus?.(
-          node.nodeId,
-          node.status,
-          node.isLocked,
-          node.currentFlowRate,
-          node.lastDataAt,
-          endTime
-        );
+flowDiagramRef.current?.updateNodeStatus?.(
+        node.nodeId,
+        node.status,
+        node.isLocked,
+        node.lps,
+        node.lastDataAt,
+        endTime
+      );
       }
       return next;
     });

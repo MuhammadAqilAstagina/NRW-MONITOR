@@ -72,12 +72,11 @@ model Node {
   location         String?
   description      String?
   sr               Int?
-  maxFlowMeter     Float?
   scadaCode        String?
   isActive         Boolean        @default(true)
   posX             Float?         @default(0)
   posY             Float?         @default(0)
-  currentFlowRate  Float          @default(0)
+  lps              Float          @default(0)
   currentPressure  Float          @default(0)
   status           String         @default("ONLINE")
   isLocked         Boolean        @default(false)

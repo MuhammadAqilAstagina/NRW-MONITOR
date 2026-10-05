@@ -764,11 +764,11 @@ const ImportTab = ({ onImported, onImportWithLayout }: ImportTabProps) => {
             <strong>Kolom Wajib:</strong> <code>nodeId, name, typeCode</code>
             <br />
             <strong>Kolom Opsional:</strong>{" "}
-            <code>meterType, zoneCode, sr, maxFlowMeter, scadaCode</code>
+            <code>meterType, zoneCode, sr, scadaCode</code>
           </p>
           <p>
             <strong>Contoh:</strong>{" "}
-            <code>SRC-01, SRC Mata Air, SRC, US, Z1, 12, 15.5, SCADA-001</code>
+            <code>SRC-01, SRC Mata Air, SRC, US, Z1, 12, SCADA-001</code>
           </p>
         </div>
 

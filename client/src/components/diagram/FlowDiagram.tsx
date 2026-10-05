@@ -93,7 +93,7 @@ export interface FlowDiagramHandle {
     nodeId: string,
     status: string,
     isLocked: boolean,
-    currentFlowRate: number,
+    lps: number,
     lastDataAt: string | null,
     retryEndTime: number | null
   ) => void;
@@ -240,12 +240,11 @@ function FlowDiagramInner({
         name: node.name,
         color: node.type?.color || "#ccc",
         sr: node.sr,
-        maxFlowMeter: node.maxFlowMeter,
         scadaCode: node.scadaCode,
         location: node.location,
         description: node.description,
         zoneId: node.zoneId,
-        currentFlowRate: node.currentFlowRate || 0,
+        lps: node.lps || 0,
         currentPressure: node.currentPressure || 0,
         raw: node,
         upstream: upstreamMap[String(node.id)] || [],
@@ -502,56 +501,56 @@ function FlowDiagramInner({
     [getNodes, getEdges, setNodes, getLayoutedElements, fitView]
   );
 
-  const updateNodeStatus = useCallback(
-    (
+const updateNodeStatus = useCallback(
+  (
+    nodeId: string,
+    status: string,
+    isLocked: boolean,
+    lps: number,
+    lastDataAt: string | null,
+    retryEndTime: number | null
+  ) => {
+    setNodes((nds) =>
+      nds.map((n) => {
+        if (n.data.raw?.nodeId !== nodeId) return n;
+        const newRaw = {
+          ...n.data.raw,
+          status,
+          isLocked,
+          lps,
+          lastDataAt,
+          retryEndTime,
+        };
+        return { ...n, data: { ...n.data, raw: newRaw } };
+      })
+    );
+    rawNodesRef.current = rawNodesRef.current.map((rn) =>
+      rn.nodeId === nodeId ? { ...rn, status, isLocked, lps, lastDataAt } : rn
+    );
+  },
+  [setNodes]
+);
+
+useImperativeHandle(
+  ref,
+  () => ({
+    fitView: (opts?: FitViewOptions<DiagramNode>) => fitView(opts),
+    zoomTo: (zoom: number) => zoomTo(zoom),
+    getNodes: () => getNodes(),
+    runAutoLayout: (dir: string) => runAutoLayout(dir),
+    waitForLoad: () => loadDataPromiseRef.current ?? Promise.resolve(),
+    updateNodeStatus: (
       nodeId: string,
       status: string,
       isLocked: boolean,
-      currentFlowRate: number,
+      lps: number,
       lastDataAt: string | null,
       retryEndTime: number | null
-    ) => {
-      setNodes((nds) =>
-        nds.map((n) => {
-          if (n.data.raw?.nodeId !== nodeId) return n;
-          const newRaw = {
-            ...n.data.raw,
-            status,
-            isLocked,
-            currentFlowRate,
-            lastDataAt,
-            retryEndTime,
-          };
-          return { ...n, data: { ...n.data, raw: newRaw } };
-        })
-      );
-      rawNodesRef.current = rawNodesRef.current.map((rn) =>
-        rn.nodeId === nodeId ? { ...rn, status, isLocked, currentFlowRate, lastDataAt } : rn
-      );
-    },
-    [setNodes]
-  );
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      fitView: (opts?: FitViewOptions<DiagramNode>) => fitView(opts),
-      zoomTo: (zoom: number) => zoomTo(zoom),
-      getNodes: () => getNodes(),
-      runAutoLayout: (dir: string) => runAutoLayout(dir),
-      waitForLoad: () => loadDataPromiseRef.current ?? Promise.resolve(),
-      updateNodeStatus: (
-        nodeId: string,
-        status: string,
-        isLocked: boolean,
-        currentFlowRate: number,
-        lastDataAt: string | null,
-        retryEndTime: number | null
-      ) => updateNodeStatus(nodeId, status, isLocked, currentFlowRate, lastDataAt, retryEndTime),
-      loadData: () => loadData(),
-    }),
-    [fitView, zoomTo, getNodes, runAutoLayout, updateNodeStatus]
-  );
+    ) => updateNodeStatus(nodeId, status, isLocked, lps, lastDataAt, retryEndTime),
+    loadData: () => loadData(),
+  }),
+  [fitView, zoomTo, getNodes, runAutoLayout, updateNodeStatus]
+);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {

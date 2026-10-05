@@ -11,7 +11,6 @@ interface NodeFormState {
   typeId: string | number;
   zoneId: string | number;
   sr: string | number | null;
-  maxFlowMeter: string | number | null;
   meterTypeId: string | number;
   meterTypeValue: string | number | null;
   scadaCode: string;
@@ -34,7 +33,6 @@ const defaultForm: NodeFormState = {
   typeId: "",
   zoneId: "",
   sr: "",
-  maxFlowMeter: "",
   meterTypeId: "",
   meterTypeValue: "",
   scadaCode: "",
@@ -72,7 +70,6 @@ const NodeFormModal = ({
         typeId: node.typeId || "",
         zoneId: node.zoneId || activeZoneId || "",
         sr: node.sr ?? "",
-        maxFlowMeter: node.maxFlowMeter ?? "",
         meterTypeId: node.meterTypeId || "",
         meterTypeValue: node.meterTypeValue ?? "",
         scadaCode: node.scadaCode || "",
@@ -107,12 +104,6 @@ const NodeFormModal = ({
     if (!form.typeId) e.typeId = "Pilih tipe node";
     if (form.sr !== "" && form.sr !== null && Number.isNaN(Number.parseFloat(String(form.sr))))
       e.sr = "Harus berupa angka";
-    if (
-      form.maxFlowMeter !== "" &&
-      form.maxFlowMeter !== null &&
-      Number.isNaN(Number.parseFloat(String(form.maxFlowMeter)))
-    )
-      e.maxFlowMeter = "Harus berupa angka";
     if (
       form.meterTypeValue !== "" &&
       form.meterTypeValue !== null &&
@@ -294,18 +285,9 @@ const NodeFormModal = ({
                 error={errors.meterTypeValue}
               />
             )}
-          </div>
+</div>
 
-          <Input
-            label="Debit (L/s)"
-            type="number"
-            step="0.01"
-            value={form.maxFlowMeter ?? ""}
-            onChange={(e) => handleChange("maxFlowMeter", e.target.value)}
-            placeholder="0.00"
-            error={errors.maxFlowMeter}
-          />
-          <Input
+<Input
             label="Jumlah SR"
             type="number"
             value={form.sr ?? ""}

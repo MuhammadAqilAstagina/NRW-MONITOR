@@ -13,7 +13,7 @@ export interface StatusUpdatePayload {
   nodeId: string;
   status: string;
   isLocked: boolean;
-  currentFlowRate: number;
+  lps: number;
   lastDataAt: string | null;
 }
 

@@ -42,12 +42,11 @@ export interface NodeData {
   location: string | null;
   description: string | null;
   sr: number | null;
-  maxFlowMeter: number | null;
   scadaCode: string | null;
   isActive: boolean;
   posX: number | null;
   posY: number | null;
-  currentFlowRate: number;
+  lps: number;
   currentPressure: number;
   status: string;
   isLocked: boolean;

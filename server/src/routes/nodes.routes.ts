@@ -202,7 +202,7 @@ router.put(
           nodeId: node.nodeId,
           status: node.status,
           isLocked: node.isLocked,
-          currentFlowRate: node.currentFlowRate,
+          lps: node.lps,
           lastDataAt: node.lastDataAt?.toISOString() || null,
         });
       }
@@ -228,7 +228,7 @@ router.put(
           nodeId: node.nodeId,
           status: node.status,
           isLocked: node.isLocked,
-          currentFlowRate: node.currentFlowRate,
+          lps: node.lps,
           lastDataAt: node.lastDataAt?.toISOString() || null,
         });
       }

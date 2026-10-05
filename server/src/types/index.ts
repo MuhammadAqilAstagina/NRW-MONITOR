@@ -30,7 +30,7 @@ export interface NodeCreatedEvent {
 
 export interface NodeTelemetryEvent {
   nodeId: number;
-  currentFlowRate: number;
+  lps: number;
   timestamp: Date | string;
 }
 
@@ -38,7 +38,7 @@ export interface StatusUpdatePayload {
   nodeId: number;
   status: "ONLINE" | "OFFLINE" | "ERROR";
   isLocked?: boolean;
-  currentFlowRate?: number;
+  lps?: number;
   lastDataAt?: string;
 }
 

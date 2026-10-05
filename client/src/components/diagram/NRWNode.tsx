@@ -69,8 +69,7 @@ export type NRWNodeData = {
   name: string;
   color: string;
   sr?: number | null;
-  maxFlowMeter?: number | null;
-  currentFlowRate?: number | null;
+  lps?: number | null;
   scadaCode?: string | null;
   raw?: RawNodeData | null;
   upstream?: RelatedNodeRef[] | null;
@@ -148,8 +147,7 @@ type DetailPanelProps = {
   name: string;
   color: string;
   sr?: number | null;
-  maxFlowMeter?: number | null;
-  currentFlowRate?: number | null;
+  lps?: number | null;
   scadaCode?: string | null;
   raw?: RawNodeData | null;
   upstream?: RelatedNodeRef[] | null;
@@ -163,8 +161,7 @@ function DetailPanel({
   name,
   color,
   sr,
-  maxFlowMeter,
-  currentFlowRate,
+  lps,
   scadaCode,
   raw,
   upstream,
@@ -336,28 +333,12 @@ function DetailPanel({
                   marginBottom: 1,
                 }}
               >
-                Debit Max
-              </div>
-              <div style={{ fontSize: 13, fontWeight: 600, color: "var(--color-accent)" }}>
-                {maxFlowMeter != null ? maxFlowMeter + " L/s" : "—"}
-              </div>
-            </div>
-            <div>
-              <div
-                style={{
-                  fontSize: 8,
-                  color: "var(--text-muted)",
-                  fontWeight: 600,
-                  textTransform: "uppercase",
-                  marginBottom: 1,
-                }}
-              >
-                Debit Aktual
+                Debit Aktual (L/s)
               </div>
               <div
                 style={{ fontSize: 13, fontWeight: 600, color: "var(--color-success, #22C55E)" }}
               >
-                {currentFlowRate != null ? currentFlowRate + " L/s" : "—"}
+                {lps != null ? lps + " L/s" : "—"}
               </div>
             </div>
             <div>
@@ -689,8 +670,7 @@ function NRWNode({ id, data, selected }: { id: string; data: NRWNodeData; select
     name,
     color,
     sr,
-    maxFlowMeter,
-    currentFlowRate,
+    lps,
     scadaCode,
     raw,
     upstream,
@@ -860,12 +840,9 @@ function NRWNode({ id, data, selected }: { id: string; data: NRWNodeData; select
             textOverflow: "ellipsis",
           }}
         >
-          {name}
+{name}
         </div>
-        <div style={{ fontSize: 18, fontWeight: 600, color: "var(--color-accent)" }}>
-          {maxFlowMeter != null ? maxFlowMeter + " L/s" : "—"}
-        </div>
-        {currentFlowRate != null && (
+        {lps != null && (
           <div
             style={{
               fontSize: 11,
@@ -875,7 +852,7 @@ function NRWNode({ id, data, selected }: { id: string; data: NRWNodeData; select
               marginTop: 1,
             }}
           >
-            Aktual: {currentFlowRate} L/s
+            Aktual: {lps} L/s
           </div>
         )}
         {raw?.retryEndTime ? (
@@ -916,20 +893,19 @@ function NRWNode({ id, data, selected }: { id: string; data: NRWNodeData; select
           offset={14}
           className="data-export-hide"
         >
-          <DetailPanel
-            name={name}
-            color={color}
-            sr={sr}
-            maxFlowMeter={maxFlowMeter}
-            currentFlowRate={currentFlowRate}
-            scadaCode={scadaCode}
-            raw={raw}
-            upstream={upstream}
-            downstream={downstream}
-            editable={selected}
-            onEdit={onEdit}
-            mode={showDetail}
-          />
+<DetailPanel
+      name={name}
+      color={color}
+      sr={sr}
+      lps={lps}
+      scadaCode={scadaCode}
+      raw={raw}
+      upstream={upstream}
+      downstream={downstream}
+      editable={selected}
+      onEdit={onEdit}
+      mode={showDetail}
+    />
         </NodeToolbar>
       )}
     </div>
@@ -950,8 +926,8 @@ function areEqual(
     pd.showDetail === nd.showDetail &&
     pd.raw?.status === nd.raw?.status &&
     pd.raw?.isLocked === nd.raw?.isLocked &&
-    pd.raw?.currentFlowRate === nd.raw?.currentFlowRate &&
-    pd.currentFlowRate === nd.currentFlowRate &&
+    pd.raw?.lps === nd.raw?.lps &&
+    pd.lps === nd.lps &&
     pd.raw?.lastDataAt === nd.raw?.lastDataAt &&
     pd.raw?.retryEndTime === nd.raw?.retryEndTime &&
     prev.selected === next.selected

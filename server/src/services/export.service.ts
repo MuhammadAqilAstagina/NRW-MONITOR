@@ -26,7 +26,6 @@ interface NodeExportNode {
   nodeId: string;
   name: string;
   sr: number | null;
-  maxFlowMeter: number | null;
   scadaCode: string | null;
   type: { name: string } | null;
   meterType: { name: string } | null;
@@ -186,7 +185,6 @@ async function exportNodesToCsv(zoneId?: unknown) {
     "Meter Type",
     "Zona",
     "SR",
-    "Flow Meter",
     "SCADA Code",
     "Produksi",
     "Distribusi",
@@ -200,7 +198,6 @@ async function exportNodesToCsv(zoneId?: unknown) {
     n.meterType?.name || "",
     n.zone?.name || "",
     n.sr || "",
-    n.maxFlowMeter || "",
     n.scadaCode || "",
     n.reading?.produksi || "",
     n.reading?.distribusi || "",

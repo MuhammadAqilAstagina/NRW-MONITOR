@@ -103,7 +103,7 @@ function setupSocket(io: Server) {
             nodeId: updated.nodeId,
             status: updated.status,
             isLocked: updated.isLocked,
-            currentFlowRate: updated.currentFlowRate,
+            lps: updated.lps,
             lastDataAt: updated.lastDataAt?.toISOString() || null,
           });
         }
@@ -137,7 +137,7 @@ function setupSocket(io: Server) {
               nodeId: node.nodeId,
               status: "ONLINE",
               isLocked: node.isLocked,
-              currentFlowRate: node.currentFlowRate,
+              lps: node.lps,
               lastDataAt: now.toISOString(),
             });
           }

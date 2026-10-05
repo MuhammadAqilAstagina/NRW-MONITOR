@@ -16,7 +16,6 @@ interface ImportRow {
   zoneId?: string | number;
   zoneCode?: string;
   sr?: string | number;
-  maxFlowMeter?: string | number;
   scadaCode?: string;
   meterType?: string;
   [key: string]: unknown;
@@ -28,7 +27,6 @@ interface NodeRowData {
   typeId: number;
   zoneId: number | null;
   sr: number | null;
-  maxFlowMeter: number | null;
   scadaCode: string | null;
   meterTypeId?: number;
 }
@@ -132,7 +130,6 @@ async function createNodeFromRow(
     typeId: nodeType.id,
     zoneId: zone?.id || null,
     sr: row.sr ? Number.parseInt(String(row.sr)) : null,
-    maxFlowMeter: row.maxFlowMeter ? Number.parseFloat(String(row.maxFlowMeter)) : null,
     scadaCode: row.scadaCode || null,
   };
 
