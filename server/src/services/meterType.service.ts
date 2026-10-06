@@ -27,16 +27,10 @@ async function createMeterType({ code, name, icon, category, description }: Mete
   if (!code || !name) throw new ValidationError("code & name required");
   const existing = await meterTypeRepository.findFirst({ where: { OR: [{ code }, { name }] } });
   if (existing) throw new ConflictError("Code or Name already exists");
-  return meterTypeRepository.create({
-    data: {
-      code,
-      name,
-      icon: icon || "📊",
-      category: category || null,
-      description: description || null,
-    },
-    include: { _count: { select: { nodes: { where: { deletedAt: null } } } } },
-  });
+  return meterTypeRepository.create(
+    { code, name, icon: icon || "📊", category: category || null, description: description || null },
+    { include: { _count: { select: { nodes: { where: { deletedAt: null } } } } } }
+  );
 }
 
 async function updateMeterType(id: number | string, fields: MeterTypePayload) {

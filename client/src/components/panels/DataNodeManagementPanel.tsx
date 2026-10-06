@@ -17,15 +17,7 @@ const TopologyWizard = lazy(() => import("../import/TopologyWizard"));
 
 type PanelNode = NodeData & { dataMode?: string };
 
-interface DmaConfig {
-  targetNRW?: number;
-  minPressure?: number;
-  maxPressure?: number;
-  operatingHoursStart?: number;
-  operatingHoursEnd?: number;
-}
-
-type PanelZone = Zone & { dmaConfig?: DmaConfig | null };
+type PanelZone = Zone;
 
 interface ImportResult {
   total: number;
@@ -321,7 +313,9 @@ const NodesTab = ({
               {filtered.map((node) => (
                 <tr
                   key={node.id}
-                  className={`border-b border-border-light hover:bg-bg-hover ${selectedIds.has(node.id) ? "bg-primary/5" : ""}`}
+                  className={`border-b border-border-light hover:bg-bg-hover ${
+                    selectedIds.has(node.id) ? "bg-primary/5" : ""
+                  }`}
                 >
                   <td className="px-2 py-2">
                     <input
@@ -436,10 +430,6 @@ const ZoneTab = ({ zones, onSaved }: ZoneTabProps) => {
   const [newCode, setNewCode] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [targetNRW, setTargetNRW] = useState<string | number>(25.0);
-  const [minPressure, setMinPressure] = useState<string | number>(1.5);
-  const [maxPressure, setMaxPressure] = useState<string | number>(5.5);
-  const [operatingHoursStart, setOperatingHoursStart] = useState<string | number>(6);
-  const [operatingHoursEnd, setOperatingHoursEnd] = useState<string | number>(22);
   const [loading, setLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingZoneId, setEditingZoneId] = useState<number | null>(null);
@@ -450,10 +440,6 @@ const ZoneTab = ({ zones, onSaved }: ZoneTabProps) => {
     setNewCode("");
     setNewDesc("");
     setTargetNRW(25.0);
-    setMinPressure(1.5);
-    setMaxPressure(5.5);
-    setOperatingHoursStart(6);
-    setOperatingHoursEnd(22);
     setEditingZoneId(null);
     setShowForm(false);
   }
@@ -463,11 +449,7 @@ const ZoneTab = ({ zones, onSaved }: ZoneTabProps) => {
     setNewName(zone.name);
     setNewCode(zone.code);
     setNewDesc(zone.description || "");
-    setTargetNRW(zone.dmaConfig?.targetNRW ?? 25.0);
-    setMinPressure(zone.dmaConfig?.minPressure ?? 1.5);
-    setMaxPressure(zone.dmaConfig?.maxPressure ?? 5.5);
-    setOperatingHoursStart(zone.dmaConfig?.operatingHoursStart ?? 6);
-    setOperatingHoursEnd(zone.dmaConfig?.operatingHoursEnd ?? 22);
+    setTargetNRW(zone.targetNRW ?? 25.0);
     setShowForm(true);
   }
 
@@ -483,13 +465,7 @@ const ZoneTab = ({ zones, onSaved }: ZoneTabProps) => {
         name: newName.trim(),
         code: newCode.trim().toUpperCase(),
         description: newDesc.trim() || null,
-        dmaConfig: {
-          targetNRW: parseFloat(String(targetNRW)) || 25.0,
-          minPressure: parseFloat(String(minPressure)) || 1.5,
-          maxPressure: parseFloat(String(maxPressure)) || 5.5,
-          operatingHoursStart: parseInt(String(operatingHoursStart)) || 6,
-          operatingHoursEnd: parseInt(String(operatingHoursEnd)) || 22,
-        },
+        targetNRW: parseFloat(String(targetNRW)) || 25.0,
       };
 
       if (editingZoneId) {
@@ -556,69 +532,6 @@ const ZoneTab = ({ zones, onSaved }: ZoneTabProps) => {
           className="input-base text-xs"
           rows={2}
         />
-        <div className="text-[10px] font-semibold text-text-muted uppercase tracking-wider border-t border-border pt-2">
-          Konfigurasi DMA
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label className="text-[10px] text-text-muted">Target NRW (%)</label>
-            <input
-              type="number"
-              step="0.1"
-              min="0"
-              max="100"
-              value={targetNRW}
-              onChange={(e) => setTargetNRW(e.target.value)}
-              className="input-base text-xs w-full"
-            />
-          </div>
-          <div>
-            <label className="text-[10px] text-text-muted">Jam Operasi</label>
-            <div className="flex items-center gap-1">
-              <input
-                type="number"
-                min="0"
-                max="23"
-                value={operatingHoursStart}
-                onChange={(e) => setOperatingHoursStart(e.target.value)}
-                className="input-base text-xs w-12"
-              />
-              <span className="text-text-muted">-</span>
-              <input
-                type="number"
-                min="0"
-                max="23"
-                value={operatingHoursEnd}
-                onChange={(e) => setOperatingHoursEnd(e.target.value)}
-                className="input-base text-xs w-12"
-              />
-            </div>
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label className="text-[10px] text-text-muted">Tekanan Min (bar)</label>
-            <input
-              type="number"
-              step="0.1"
-              min="0"
-              value={minPressure}
-              onChange={(e) => setMinPressure(e.target.value)}
-              className="input-base text-xs w-full"
-            />
-          </div>
-          <div>
-            <label className="text-[10px] text-text-muted">Tekanan Max (bar)</label>
-            <input
-              type="number"
-              step="0.1"
-              min="0"
-              value={maxPressure}
-              onChange={(e) => setMaxPressure(e.target.value)}
-              className="input-base text-xs w-full"
-            />
-          </div>
-        </div>
         <div className="flex gap-2 justify-end">
           <Button type="button" variant="ghost" size="sm" onClick={resetForm}>
             Batal
@@ -656,7 +569,7 @@ const ZoneTab = ({ zones, onSaved }: ZoneTabProps) => {
               <div className="flex-1 min-w-0">
                 <div className="text-xs font-semibold text-text-primary truncate">{z.name}</div>
                 <div className="text-[10px] text-text-muted">
-                  {z.code} {z.dmaConfig?.targetNRW ? `• NRW: ${z.dmaConfig.targetNRW}%` : ""}
+                  {z.code} {z.targetNRW ? `• NRW: ${z.targetNRW}%` : ""}
                 </div>
               </div>
               <button
@@ -763,12 +676,10 @@ const ImportTab = ({ onImported, onImportWithLayout }: ImportTabProps) => {
           <p className="mb-1">
             <strong>Kolom Wajib:</strong> <code>nodeId, name, typeCode</code>
             <br />
-            <strong>Kolom Opsional:</strong>{" "}
-            <code>meterType, zoneCode, sr, scadaCode</code>
+            <strong>Kolom Opsional:</strong> <code>meterType, zoneCode, sr, scadaCode</code>
           </p>
           <p>
-            <strong>Contoh:</strong>{" "}
-            <code>SRC-01, SRC Mata Air, SRC, US, Z1, 12, SCADA-001</code>
+            <strong>Contoh:</strong> <code>SRC-01, SRC Mata Air, SRC, US, Z1, 12, SCADA-001</code>
           </p>
         </div>
 

@@ -27,9 +27,10 @@ async function createNodeType({ code, name, color, category, description }: Node
   if (!code || !name) throw new ValidationError("code & name required");
   const existing = await nodeTypeRepository.findFirst({ where: { OR: [{ code }, { name }] } });
   if (existing) throw new ConflictError("Code or Name already exists");
-  return nodeTypeRepository.create({
-    data: { code, name, color, category: category || null, description: description || null },
-  });
+  return nodeTypeRepository.create(
+    { code, name, color, category: category || null, description: description || null },
+    { include: { _count: { select: { nodes: { where: { deletedAt: null } } } } } }
+  );
 }
 
 async function updateNodeType(id: number | string, fields: NodeTypePayload) {

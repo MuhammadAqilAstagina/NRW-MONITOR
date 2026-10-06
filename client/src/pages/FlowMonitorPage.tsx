@@ -86,59 +86,31 @@ const FlowMonitorPage = ({ mode = "monitor" }: { mode?: "monitor" | "dashboard" 
     lastUpdatedRef.current = now;
   };
 
-  useSocketEvent("node:created", () => {
-    debouncedRefresh();
-    if (isMonitor) updateLastUpdated();
-  });
-  useSocketEvent("node:updated", () => {
-    debouncedRefresh();
-    if (isMonitor) updateLastUpdated();
-  });
-  useSocketEvent("node:deleted", () => {
-    debouncedRefresh();
-    if (isMonitor) updateLastUpdated();
-  });
+  // Simple refresh events - shared handler
+  const simpleRefreshEvents = [
+    "node:created",
+    "node:updated",
+    "node:deleted",
+    "edge:created",
+    "edge:updated",
+    "edge:deleted",
+    "annotation:created",
+    "annotation:updated",
+    "annotation:deleted",
+    "reading:updated",
+    "totals:update",
+    "nodes:positions",
+  ] as const;
 
-  useSocketEvent("edge:created", () => {
+  const handleSimpleSocketChange = useCallback(() => {
     debouncedRefresh();
     if (isMonitor) updateLastUpdated();
-  });
-  useSocketEvent("edge:updated", () => {
-    debouncedRefresh();
-    if (isMonitor) updateLastUpdated();
-  });
-  useSocketEvent("edge:deleted", () => {
-    debouncedRefresh();
-    if (isMonitor) updateLastUpdated();
-  });
+  }, [debouncedRefresh, isMonitor]);
 
-  useSocketEvent("annotation:created", () => {
-    debouncedRefresh();
-    if (isMonitor) updateLastUpdated();
-  });
-  useSocketEvent("annotation:updated", () => {
-    debouncedRefresh();
-    if (isMonitor) updateLastUpdated();
-  });
-  useSocketEvent("annotation:deleted", () => {
-    debouncedRefresh();
-    if (isMonitor) updateLastUpdated();
-  });
+  // Simple refresh events - loop registration
+  simpleRefreshEvents.forEach((event) => useSocketEvent(event, handleSimpleSocketChange));
 
-  useSocketEvent("reading:updated", () => {
-    debouncedRefresh();
-    if (isMonitor) updateLastUpdated();
-  });
-  useSocketEvent("totals:update", () => {
-    debouncedRefresh();
-    if (isMonitor) updateLastUpdated();
-  });
-  useSocketEvent("nodes:positions", () => {
-    debouncedRefresh();
-    if (isMonitor) updateLastUpdated();
-  });
-
-  // hook selalu dipanggil, guard di dalam callback
+  // Connection status events - individual handlers
   useSocketEvent(
     "connect",
     useCallback(() => {
@@ -153,43 +125,44 @@ const FlowMonitorPage = ({ mode = "monitor" }: { mode?: "monitor" | "dashboard" 
     }, [isMonitor])
   );
 
+  // Complex status:update - individual handler with payload
   useSocketEvent(
     "status:update",
     useCallback(
       (payload: StatusUpdatePayload) => {
-const { nodeId, status, isLocked, lps, lastDataAt } =
-      payload || ({} as StatusUpdatePayload);
-    if (status === "OFFLINE" || status === "ERROR") {
-      const endTime = batchEndTimeRef.current || Date.now() + BATCH_INTERVAL;
-      setRetryTimers((prev) => ({ ...prev, [nodeId]: endTime }));
-      if (flowDiagramRef.current?.updateNodeStatus && nodeId) {
-        flowDiagramRef.current.updateNodeStatus(
-          nodeId,
-          status,
-          isLocked,
-          lps,
-          lastDataAt,
-          endTime
-        );
-      }
-      if (isMonitor) updateLastUpdated();
-      showToast(`${nodeId} offline — auto-retry dalam 60 detik`, "warning");
-    } else if (status === "ONLINE") {
-      setRetryTimers((prev) => {
-        const next = { ...prev };
-        delete next[nodeId];
-        return next;
-      });
-      if (flowDiagramRef.current?.updateNodeStatus && nodeId) {
-        flowDiagramRef.current.updateNodeStatus(
-          nodeId,
-          status,
-          isLocked,
-          lps,
-          lastDataAt,
-          null
-        );
-      }
+        const { nodeId, status, isLocked, lps, lastDataAt } =
+          payload || ({} as StatusUpdatePayload);
+        if (status === "OFFLINE" || status === "ERROR") {
+          const endTime = batchEndTimeRef.current || Date.now() + BATCH_INTERVAL;
+          setRetryTimers((prev) => ({ ...prev, [nodeId]: endTime }));
+          if (flowDiagramRef.current?.updateNodeStatus && nodeId) {
+            flowDiagramRef.current.updateNodeStatus(
+              nodeId,
+              status,
+              isLocked,
+              lps,
+              lastDataAt,
+              endTime
+            );
+          }
+          if (isMonitor) updateLastUpdated();
+          showToast(`${nodeId} offline — auto-retry dalam 60 detik`, "warning");
+        } else if (status === "ONLINE") {
+          setRetryTimers((prev) => {
+            const next = { ...prev };
+            delete next[nodeId];
+            return next;
+          });
+          if (flowDiagramRef.current?.updateNodeStatus && nodeId) {
+            flowDiagramRef.current.updateNodeStatus(
+              nodeId,
+              status,
+              isLocked,
+              lps,
+              lastDataAt,
+              null
+            );
+          }
           if (isMonitor) updateLastUpdated();
           showToast(`${nodeId} kembali online`, "success");
           debouncedRefresh();
@@ -199,6 +172,7 @@ const { nodeId, status, isLocked, lps, lastDataAt } =
     )
   );
 
+  // join/leave zone on activeZoneId change
   useEffect(() => {
     if (activeZoneId) {
       joinZone(activeZoneId);
@@ -206,6 +180,7 @@ const { nodeId, status, isLocked, lps, lastDataAt } =
     }
   }, [activeZoneId, joinZone, leaveZone]);
 
+  // cleanup timers on unmount
   useEffect(() => {
     return () => {
       if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
@@ -214,6 +189,7 @@ const { nodeId, status, isLocked, lps, lastDataAt } =
     };
   }, []);
 
+  // handle batch retry timers, emit "nodes:reconnect" every 60 seconds if there are offline nodes
   useEffect(() => {
     const hasOffline = Object.keys(retryTimers).length > 0;
     if (hasOffline && !batchIntervalRef.current) {
@@ -242,6 +218,7 @@ const { nodeId, status, isLocked, lps, lastDataAt } =
     }
   }, [retryTimers]);
 
+  // handle auto-layout after import
   useEffect(() => {
     if (isAdmin && pendingAutoLayoutRef.current && flowDiagramRef.current) {
       const dir = pendingAutoLayoutRef.current;
@@ -252,12 +229,14 @@ const { nodeId, status, isLocked, lps, lastDataAt } =
     }
   }, [refreshKey, isAdmin]);
 
+  // handle zone change
   const handleZoneChange = (e: ChangeEvent<HTMLSelectElement>) => {
     const zoneId = e.target.value || "";
     setActiveZoneId(zoneId);
     localStorage.setItem("activeZoneId", zoneId);
   };
 
+  // handle loading nodes, check for offline nodes and set retry timers
   const handleNodesLoaded = useCallback((nodesData: NodeData[]) => {
     const offlineNodes = nodesData.filter(
       (n) => (n.status === "OFFLINE" || n.status === "ERROR") && !n.isLocked
@@ -269,19 +248,20 @@ const { nodeId, status, isLocked, lps, lastDataAt } =
       const next = { ...prev };
       for (const node of offlineNodes) {
         next[node.nodeId] = endTime;
-flowDiagramRef.current?.updateNodeStatus?.(
-        node.nodeId,
-        node.status,
-        node.isLocked,
-        node.lps,
-        node.lastDataAt,
-        endTime
-      );
+        flowDiagramRef.current?.updateNodeStatus?.(
+          node.nodeId,
+          node.status,
+          node.isLocked,
+          node.lps,
+          node.lastDataAt,
+          endTime
+        );
       }
       return next;
     });
   }, []);
 
+  // handle dirty change from FlowDiagram, update save status and reset timer if saved
   const handleDirtyChange = useCallback((st: SaveStatus) => {
     setSaveStatus(st);
     if (st === "saved") {
@@ -378,10 +358,13 @@ flowDiagramRef.current?.updateNodeStatus?.(
             <div className="flex items-baseline gap-2 px-1">
               {activeZoneId &&
                 (() => {
+                  // 1. Cari tahu apakah zona valid/ada
                   const selectedZone = zones.find(
                     (z) => (z.id as unknown as string) === activeZoneId
                   );
-                  if (!selectedZone) return null;
+                  if (!selectedZone) {
+                    return null;
+                  }
                   return (
                     <>
                       <span className="text-sm font-bold text-text-primary">
@@ -415,11 +398,12 @@ flowDiagramRef.current?.updateNodeStatus?.(
           )}
 
           {isAdmin && (
-            <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">🌐</span>
               <select
                 value={activeZoneId}
                 onChange={handleZoneChange}
-                className="input-base text-sm flex-1 bg-bg-card border-2 border-border hover:border-primary/40 focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all rounded-lg shadow-sm"
+                className="input-base text-sm flex-1 "
                 disabled={zonesLoading}
               >
                 {zones.map((z) => (

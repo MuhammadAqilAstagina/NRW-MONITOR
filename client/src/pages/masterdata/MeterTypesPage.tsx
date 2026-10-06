@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMeterTypes, type MeterType } from "../../hooks/useMeterTypes";
+import { useToast } from "../../context/ToastContext";
 
 const EMPTY_FORM = { code: "", name: "", icon: "📊", category: "", description: "" };
 
 const MeterTypesPage = () => {
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const { meterTypes, loading, error, createMeterType, updateMeterType, deleteMeterType } =
     useMeterTypes();
@@ -44,7 +46,10 @@ const MeterTypesPage = () => {
 
   async function handleSave(e: FormEvent) {
     e.preventDefault();
-    if (!form.code.trim() || !form.name.trim()) return;
+    if (!form.code.trim() || !form.name.trim()) {
+      showToast("Kode dan Nama wajib diisi", "warning");
+      return;
+    }
     setSaving(true);
     try {
       if (editId) {
