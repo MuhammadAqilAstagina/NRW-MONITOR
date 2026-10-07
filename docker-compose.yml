@@ -34,6 +34,18 @@ services:
     networks:
       - nrw-network
 
+  web:
+    build: ./client
+    image: nrw-client
+    container_name: nrw-web
+    ports:
+      - "80:80"
+    volumes:
+      - ./deploy/apache-httpd.conf:/usr/local/apache2/conf/httpd.conf:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
   # mosquitto:
   #   image: eclipse-mosquitto:2
   #   container_name: nrw-mosquitto
