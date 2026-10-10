@@ -5,6 +5,7 @@ import {
   useState,
   useCallback,
   useMemo,
+  useRef,
   type ReactNode,
 } from "react";
 import { io, type Socket } from "socket.io-client";
@@ -75,6 +76,7 @@ declare global {
 export const SocketProvider = ({ children }: { children: ReactNode }) => {
   const [socket, setSocket] = useState<AppSocket | null>(null);
   const [connected, setConnected] = useState(false);
+  const joinedZonesRef = useRef(new Set<number | string>());
 
   useEffect(() => {
     const newSocket: AppSocket = io(window.location.origin, {
@@ -84,6 +86,11 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
 
     newSocket.on("connect", () => {
       setConnected(true);
+      // Room zone di server hilang saat disconnect — wajib re-join tiap (re)connect,
+      // kalau tidak semua event zone (status:update, totals:update, dll) hilang
+      joinedZonesRef.current.forEach((zoneId) => {
+        newSocket.emit("join:zone", zoneId);
+      });
     });
     newSocket.on("disconnect", () => {
       setConnected(false);
@@ -100,6 +107,7 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
 
   const joinZone = useCallback(
     (zoneId: number | string) => {
+      joinedZonesRef.current.add(zoneId);
       socket?.emit("join:zone", zoneId);
     },
     [socket]
@@ -107,6 +115,7 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
 
   const leaveZone = useCallback(
     (zoneId: number | string) => {
+      joinedZonesRef.current.delete(zoneId);
       socket?.emit("leave:zone", zoneId);
     },
     [socket]

@@ -114,31 +114,43 @@ function setupSocket(io: Server) {
 
     socket.on("nodes:reconnect", async (nodeIds: unknown) => {
       try {
-        if (socket.isAnonymous || !Array.isArray(nodeIds) || nodeIds.length === 0) return;
-        const nodes = await prisma.node.findMany({
-          where: {
-            nodeId: { in: nodeIds },
-            isLocked: false,
-            status: { in: ["OFFLINE", "ERROR"] },
-            deletedAt: null,
-          },
+        if (!Array.isArray(nodeIds) || nodeIds.length === 0) return;
+
+        const requested = await prisma.node.findMany({
+          where: { nodeId: { in: nodeIds }, isLocked: false, deletedAt: null },
         });
-        if (nodes.length === 0) return;
-        const now = new Date();
-        await prisma.node.updateMany({
-          where: { id: { in: nodes.map((n) => n.id) } },
-          data: { status: "ONLINE", lastDataAt: now },
-        });
-        await cacheDelPattern("nrw:nodes:*");
-        await cacheDelPattern("nrw:totals:*");
-        for (const node of nodes) {
-          if (node.zoneId) {
+
+        if (!socket.isAnonymous) {
+          const offline = requested.filter(
+            (n) => n.status === "OFFLINE" || n.status === "ERROR"
+          );
+          if (offline.length > 0) {
+            const now = new Date();
+            await prisma.node.updateMany({
+              where: { id: { in: offline.map((n) => n.id) } },
+              data: { status: "ONLINE", lastDataAt: now },
+            });
+            await cacheDelPattern("nrw:nodes:*");
+            await cacheDelPattern("nrw:totals:*");
+            for (const n of offline) {
+              n.status = "ONLINE";
+              n.lastDataAt = now;
+            }
+          }
+        }
+
+        // Rekonsiliasi: kirim status ONLINE terkini untuk semua node yang sudah online,
+        // termasuk yang sudah online dari awal — menutup desync saat client kehilangan
+        // event sebelumnya (mis. room zone hilang saat socket reconnect)
+        const nowIso = new Date().toISOString();
+        for (const node of requested) {
+          if (node.zoneId && node.status === "ONLINE") {
             io.to("zone:" + node.zoneId).emit("status:update", {
               nodeId: node.nodeId,
               status: "ONLINE",
               isLocked: node.isLocked,
               lps: node.lps,
-              lastDataAt: now.toISOString(),
+              lastDataAt: node.lastDataAt?.toISOString() || nowIso,
             });
           }
         }

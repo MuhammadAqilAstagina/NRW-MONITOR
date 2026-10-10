@@ -236,28 +236,36 @@ const FlowMonitorPage = ({ mode = "monitor" }: { mode?: "monitor" | "dashboard" 
     localStorage.setItem("activeZoneId", zoneId);
   };
 
-  // handle loading nodes, check for offline nodes and set retry timers
+  // handle loading nodes, prune retry timers yang sudah tidak offline & tambah yang baru
   const handleNodesLoaded = useCallback((nodesData: NodeData[]) => {
     const offlineNodes = nodesData.filter(
       (n) => (n.status === "OFFLINE" || n.status === "ERROR") && !n.isLocked
     );
-    if (offlineNodes.length === 0) return;
+    const offlineIds = new Set(offlineNodes.map((n) => n.nodeId));
     const endTime = Date.now() + BATCH_INTERVAL;
-    batchEndTimeRef.current = endTime;
+    if (offlineNodes.length > 0) batchEndTimeRef.current = endTime;
+
     setRetryTimers((prev) => {
-      const next = { ...prev };
+      const next: Record<string, number> = {};
+      // pertahankan countdown node yang masih offline
+      for (const [id, end] of Object.entries(prev)) {
+        if (offlineIds.has(id)) next[id] = end;
+      }
       for (const node of offlineNodes) {
-        next[node.nodeId] = endTime;
+        if (!(node.nodeId in next)) next[node.nodeId] = endTime;
         flowDiagramRef.current?.updateNodeStatus?.(
           node.nodeId,
           node.status,
           node.isLocked,
           node.lps,
           node.lastDataAt,
-          endTime
+          next[node.nodeId]
         );
       }
-      return next;
+      const same =
+        Object.keys(prev).length === Object.keys(next).length &&
+        Object.keys(next).every((id) => prev[id] === next[id]);
+      return same ? prev : next;
     });
   }, []);
 

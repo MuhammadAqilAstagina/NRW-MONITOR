@@ -5,6 +5,7 @@ import { setupSocket } from "./sockets/socketHandler.ts";
 import { user as userRepository } from "./repositories/index.ts";
 import { getRedisClient, disconnectRedis } from "./lib/redis.ts";
 import { startSimulator, setSocketIO } from "./simulator/status-simulator.ts";
+import { rateLimit } from "express-rate-limit";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -23,6 +24,15 @@ const io = new Server(server, {
 
 setupSocket(io);
 app.set("io", io);
+
+
+app.set("trust proxy", 1);
+
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 100,
+});
+app.use(limiter);
 
 (async () => {
   try {
