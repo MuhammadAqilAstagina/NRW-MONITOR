@@ -34,6 +34,34 @@ services:
     networks:
       - nrw-network
 
+  server:
+    build: ./server
+    image: nrw-server
+    container_name: nrw-server
+    environment:
+      PORT: "3001"
+      DATABASE_URL: "mysql://nrw_user:nrw_password@mysql:3306/nrw_monitor"
+      REDIS_URL: "redis://redis:6379"
+      CLIENT_URL: "http://localhost"
+      # ubah "false" untuk produksi / data sensor asli
+      SIMULATOR_ENABLED: "true"
+    ports:
+      - "3001:3001"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - nrw-network
+    restart: unless-stopped
+
   web:
     build: ./client
     image: nrw-client
@@ -42,8 +70,10 @@ services:
       - "80:80"
     volumes:
       - ./deploy/apache-httpd.conf:/usr/local/apache2/conf/httpd.conf:ro
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+    depends_on:
+      - server
+    networks:
+      - nrw-network
     restart: unless-stopped
 
   # mosquitto:

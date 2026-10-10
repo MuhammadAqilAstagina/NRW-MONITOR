@@ -89,6 +89,37 @@ Buka http://localhost:5174
 
 ---
 
+## Deploy ke Linux VPS (Docker)
+
+Syarat: VPS dengan **Docker Engine + Docker Compose plugin**. Node.js **tidak** diperlukan — seluruh stack (mysql, redis, server, web) berjalan sebagai container.
+
+```bash
+# 1. Clone branch handover
+git clone -b migrate-typescript <repo-url>
+cd nrw-monitor-app
+
+# 2. Build & jalankan seluruh stack
+docker compose up -d --build
+
+# 3. Import data (sekali saat setup awal!)
+docker exec -i nrw-mysql mysql -u nrw_user -pnrw_password nrw_monitor < deploy/dump.sql
+
+# 4. Selesai — buka http://<ip-vps>
+```
+
+Catatan penting:
+
+- **Import dump bersifat menimpa** (`DROP TABLE` + `CREATE` + `INSERT`). Jangan jalankan ulang di server yang sudah berjalan — data akan diganti isi dump.
+- Tanpa `deploy/dump.sql` (fresh tanpa data), push schema manual:
+  `docker compose run --rm server npx prisma db push`
+- `SIMULATOR_ENABLED` di `docker-compose.yml` default `true` untuk demo.
+  Untuk data sensor asli, set `false` lalu `docker compose up -d server`.
+- Firewall VPS: buka **port 80**. Port 3001/3307/6379 hanya perlu kalau diakses langsung — tutup jika tidak dipakai.
+- Login memakai user dari dump (`admin`). Ganti password setelah serah-terima.
+- Debug server: `docker logs -f nrw-server`. Health: `curl http://localhost/api/health`
+
+---
+
 ## Project Structure
 
 ```
