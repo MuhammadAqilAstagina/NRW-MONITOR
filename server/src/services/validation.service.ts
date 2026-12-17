@@ -126,4 +126,55 @@ async function getDataQualitySummary() {
   return { score, totalNodes, totalEdges, nodesWithoutZone, nodesWithoutReading, issues };
 }
 
-export { validateEntity, getDataQualitySummary, validateNodeImport };
+type QualityValue = { nodeId: number; nodeCode: string; nodeName: string; zone: string | null; parameter: string; value: number };
+
+function quartiles(values: number[]) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const median = (items: number[]) => {
+    const middle = Math.floor(items.length / 2);
+    return items.length % 2 ? items[middle] : (items[middle - 1] + items[middle]) / 2;
+  };
+  const middle = Math.floor(sorted.length / 2);
+  return { q1: median(sorted.slice(0, middle)), q3: median(sorted.slice(sorted.length % 2 ? middle + 1 : middle)) };
+}
+
+async function getDataQualityReport(zoneId?: string | number, staleMinutes = 30, multiplier = 1.5) {
+  const nodes = await prisma.node.findMany({
+    where: { deletedAt: null, ...(zoneId ? { zoneId: Number(zoneId) } : {}) },
+    include: { zone: { select: { name: true } }, reading: true, sensors: true },
+  });
+  const now = Date.now();
+  const missing = nodes.flatMap((node) => {
+    const fields = [
+      ...(!node.reading ? ["reading"] : []),
+      ...(node.reading?.debitAir == null ? ["debitAir"] : []),
+      ...(node.reading?.pemakaian == null ? ["pemakaian"] : []),
+      ...(node.reading?.nrw == null ? ["nrw"] : []),
+      ...(node.sensors.length === 0 ? ["sensor"] : []),
+      ...(!node.lastDataAt || now - node.lastDataAt.getTime() > staleMinutes * 60_000 ? ["lastDataAt"] : []),
+    ];
+    return fields.map((field) => ({ nodeId: node.id, nodeCode: node.nodeId, nodeName: node.name, zone: node.zone?.name ?? null, field }));
+  });
+  const values: QualityValue[] = [];
+  for (const node of nodes) {
+    const readings = node.reading;
+    for (const [parameter, value] of Object.entries({ lps: node.lps, currentPressure: node.currentPressure, ...(readings ?? {}) })) {
+      if (parameter !== "id" && parameter !== "nodeId" && parameter !== "periodStart" && parameter !== "periodEnd" && typeof value === "number" && Number.isFinite(value))
+        values.push({ nodeId: node.id, nodeCode: node.nodeId, nodeName: node.name, zone: node.zone?.name ?? null, parameter, value });
+    }
+    for (const sensor of node.sensors) values.push({ nodeId: node.id, nodeCode: node.nodeId, nodeName: node.name, zone: node.zone?.name ?? null, parameter: sensor.instrument, value: sensor.value });
+  }
+  const groups = new Map<string, QualityValue[]>();
+  for (const value of values) groups.set(value.parameter, [...(groups.get(value.parameter) ?? []), value]);
+  const outliers = [...groups].flatMap(([parameter, group]) => {
+    if (group.length < 4) return [];
+    const { q1, q3 } = quartiles(group.map((item) => item.value));
+    const iqr = q3 - q1;
+    const lower = q1 - multiplier * iqr;
+    const upper = q3 + multiplier * iqr;
+    return group.filter((item) => item.value < lower || item.value > upper).map((item) => ({ ...item, parameter, q1, q3, lower, upper, severity: Math.abs(item.value - (item.value < lower ? lower : upper)) > 2 * iqr ? "HIGH" : "LOW" }));
+  });
+  return { generatedAt: new Date().toISOString(), method: `IQR ${multiplier}x`, missing, outliers, summary: { missing: missing.length, outliers: outliers.length } };
+}
+
+export { validateEntity, getDataQualitySummary, getDataQualityReport, validateNodeImport };

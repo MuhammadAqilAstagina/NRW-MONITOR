@@ -5,3 +5,4 @@ export { useTotals } from "./useTotals";
 export { useNodes } from "./useNodes";
 export { useSocketEvent } from "./useSocketEvent";
 export { useUsers } from "./useUsers";
+export { useReadings } from "./useReadings";

@@ -82,6 +82,7 @@ model Node {
   isLocked         Boolean        @default(false)
   lastDataAt       DateTime?
   reading          Reading?
+  sensors          NodeSensor[]
   edgesFrom        Edge[]         @relation("fromNode")
   edgesTo          Edge[]         @relation("toNode")
   createdAt        DateTime       @default(now())
@@ -115,6 +116,21 @@ model Reading {
   updatedAt     DateTime @updatedAt
 
   @@map("readings")
+}
+
+model NodeSensor {
+  id         Int      @id @default(autoincrement())
+  nodeId     Int
+  node       Node     @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  niId       Int
+  instrument String
+  value      Float
+  unit       String?
+  updatedAt  DateTime @updatedAt
+
+  @@unique([nodeId, niId])
+  @@index([nodeId])
+  @@map("node_sensors")
 }
 
 // ============================================================

@@ -20,13 +20,18 @@ const Modal = ({
   className = "",
 }: ModalProps) => {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key === "Tab" && dialogRef.current) {
@@ -52,6 +57,7 @@ const Modal = ({
 
     document.addEventListener("keydown", handleKeyDown);
     const timer = setTimeout(() => {
+      if (dialogRef.current?.contains(document.activeElement)) return;
       const first = dialogRef.current?.querySelector<HTMLElement>(
         'input, button, [tabindex]:not([tabindex="-1"])'
       );
@@ -62,7 +68,7 @@ const Modal = ({
       document.removeEventListener("keydown", handleKeyDown);
       clearTimeout(timer);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

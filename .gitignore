@@ -27,6 +27,8 @@ integration/
 .env
 .env.local
 .env.*.local
+cookies.txt
+server/backup/
 
 # Logs
 *.log

@@ -23,6 +23,10 @@ class ReadingRepository extends BaseRepository<"reading"> {
 
   async upsertReading(nodeId: number | string, data: Record<string, unknown>) {
     const { produksi, distribusi, billed, debitAir, pemakaian, nrw } = data;
+    const periodStart = new Date();
+    periodStart.setHours(0, 0, 0, 0);
+    const periodEnd = new Date(periodStart);
+    periodEnd.setDate(periodEnd.getDate() + 1);
 
     return this.model.upsert({
       where: { nodeId: Number(nodeId) },
@@ -36,6 +40,8 @@ class ReadingRepository extends BaseRepository<"reading"> {
       },
       create: {
         nodeId: Number(nodeId),
+        periodStart,
+        periodEnd,
         produksi: safeFloat(produksi) ?? 0,
         distribusi: safeFloat(distribusi) ?? 0,
         billed: safeFloat(billed) ?? 0,

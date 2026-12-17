@@ -1,4 +1,4 @@
-import { memo, useState, useMemo, useEffect, type CSSProperties, type KeyboardEvent } from "react";
+import { memo, useState, useMemo, useEffect, Fragment, type CSSProperties, type KeyboardEvent } from "react";
 import {
   Handle,
   Position,
@@ -62,7 +62,10 @@ export interface RelatedNodeRef {
   edgeCapacity?: number | null;
 }
 
-export type RawNodeData = Partial<NodeData> & { retryEndTime?: number | null };
+export type RawNodeData = Partial<NodeData> & {
+  retryEndTime?: number | null;
+  reading?: { debitAir?: number | null } | null;
+};
 
 export type NRWNodeData = {
   id?: number | string;
@@ -76,6 +79,7 @@ export type NRWNodeData = {
   downstream?: RelatedNodeRef[] | null;
   onClick?: () => void;
   onEdit?: () => void;
+  onReading?: () => void;
   showDetail?: boolean | string;
 };
 
@@ -143,6 +147,38 @@ function formatTimeAgo(dateStr?: string | null): string | null {
   return `${days}h lalu`;
 }
 
+// nama instrumen dari API Zona 1 cukup panjang -> versi singkat untuk UI
+const SENSOR_LABEL_RULES: Array<{ match: RegExp; label: string }> = [
+  { match: /^flow\b/i, label: "Debit" },
+  { match: /^ph\b/i, label: "pH" },
+  { match: /totalizer/i, label: "Totalizer" },
+  { match: /klor|chlorine/i, label: "Sisa Klor" },
+  { match: /temperature|suhu/i, label: "Suhu Internal" },
+  { match: /battery|baterai/i, label: "Sisa Baterai" },
+  { match: /reception level/i, label: "Level Sinyal" },
+  { match: /reliability/i, label: "Reliabilitas" },
+  { match: /communications triggered per day/i, label: "Komunikasi/Hari" },
+  { match: /communication meter/i, label: "Meter Komunikasi" },
+  { match: /energy/i, label: "Energi" },
+];
+
+function getSensorLabel(instrument: string): string {
+  return SENSOR_LABEL_RULES.find((rule) => rule.match.test(instrument))?.label ?? instrument;
+}
+
+function formatSensorValue(value: number, unit?: string | null): string {
+  // Debit air selalu 2 desimal; sensor lain menyesuaikan magnitudo
+  if ((unit ?? "").toLowerCase() === "l/s") return `${value.toFixed(2)} ${unit}`;
+  const abs = Math.abs(value);
+  const decimals = abs >= 1000 ? 0 : abs >= 100 ? 1 : abs >= 1 ? 2 : 4;
+  const rounded = Number(value.toFixed(decimals));
+  return unit ? `${rounded} ${unit}` : `${rounded}`;
+}
+
+function formatLps(value: number): string {
+  return value.toFixed(2);
+}
+
 type DetailPanelProps = {
   name: string;
   color: string;
@@ -154,6 +190,7 @@ type DetailPanelProps = {
   downstream?: RelatedNodeRef[] | null;
   editable?: boolean;
   onEdit?: () => void;
+  onReading?: () => void;
   mode?: boolean | string;
 };
 
@@ -168,6 +205,7 @@ function DetailPanel({
   downstream,
   editable,
   onEdit,
+  onReading,
   mode,
 }: DetailPanelProps) {
   const [editingScada, setEditingScada] = useState(false);
@@ -183,6 +221,14 @@ function DetailPanel({
   const status = raw?.status || "ONLINE";
   const isLocked = raw?.isLocked || false;
   const statusCfg = getStatusConfig(status, isLocked);
+  const sensorList = raw?.sensors ?? [];
+  const flowSensor = sensorList.find(
+    (sensor) => sensor.unit?.toLowerCase() === "l/s" || /flow|debit/i.test(sensor.instrument)
+  );
+  const hasApiFlow = (lps ?? 0) > 0 || flowSensor != null;
+  const apiFlow = flowSensor?.value ?? ((lps ?? 0) > 0 ? lps : null);
+  const inputFlow = raw?.reading?.debitAir ?? null;
+  const displayedFlow = hasApiFlow ? apiFlow : inputFlow;
 
   async function toggleLock() {
     if (!editable) return;
@@ -301,6 +347,12 @@ function DetailPanel({
         </div>
       )}
 
+      {isMini && displayedFlow != null && (
+        <div style={{ padding: "0 14px 8px", textAlign: "center", color: "var(--color-accent, #1976D2)", fontSize: 10, fontWeight: 600 }}>
+          {hasApiFlow ? "Aktual" : "Input"}: {formatLps(displayedFlow)} L/s
+        </div>
+      )}
+
       {!isMini && (
         <div style={{ padding: "10px 14px" }}>
           <div
@@ -338,7 +390,10 @@ function DetailPanel({
               <div
                 style={{ fontSize: 13, fontWeight: 600, color: "var(--color-success, #22C55E)" }}
               >
-                {lps != null ? lps + " L/s" : "—"}
+                {displayedFlow != null ? formatLps(displayedFlow) + " L/s" : "—"}
+              </div>
+              <div style={{ fontSize: 8, color: "var(--text-muted)", marginTop: 2 }}>
+                {hasApiFlow ? "Sumber: API/SCADA" : inputFlow != null ? "Sumber: input reading" : "Belum ada data"}
               </div>
             </div>
             <div>
@@ -375,7 +430,7 @@ function DetailPanel({
                 <div style={{ display: "flex", gap: 3, alignItems: "center" }}>
                   <input
                     value={scadaDraft}
-                    onChange={(e) => setScadaDraft(e.target.value)}
+                    onChange={(e) => setScadaDraft(e.target.value.replace(/\D/g, ""))}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") saveScadaCode();
                       if (e.key === "Escape") {
@@ -489,6 +544,60 @@ function DetailPanel({
             </div>
           </div>
 
+          {sensorList.length > 0 && (
+            <div style={{ paddingTop: 8, borderTop: "1px solid var(--border)", marginBottom: 12 }}>
+              <div
+                style={{
+                  fontSize: 8,
+                  fontWeight: 600,
+                  color: "var(--text-muted)",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.5px",
+                  marginBottom: 6,
+                }}
+              >
+                Sensor
+              </div>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr auto",
+                  rowGap: 3,
+                  columnGap: 8,
+                }}
+              >
+                {sensorList.map((sensor) => (
+                  <Fragment key={sensor.niId}>
+                    <div
+                      style={{
+                        fontSize: 10,
+                        color: "var(--text-secondary)",
+                        lineHeight: 1.4,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                      title={sensor.instrument}
+                    >
+                      {getSensorLabel(sensor.instrument)}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 600,
+                        color: "var(--text-primary)",
+                        textAlign: "right",
+                        fontVariantNumeric: "tabular-nums",
+                      }}
+                    >
+                      {formatSensorValue(sensor.value, sensor.unit)}
+                    </div>
+                  </Fragment>
+                ))}
+              </div>
+            </div>
+          )}
+
           {hasRelated && (
             <>
               <div
@@ -589,6 +698,51 @@ function DetailPanel({
               {scadaCode || "—"}
             </span>
           </div>
+          {sensorList.length > 0 && (
+            <div style={{ marginTop: 6, paddingTop: 6, borderTop: "1px solid var(--border)" }}>
+              <div
+                style={{
+                  fontSize: 8,
+                  fontWeight: 600,
+                  color: "var(--text-muted)",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.5px",
+                  marginBottom: 3,
+                }}
+              >
+                Sensor
+              </div>
+              {sensorList.map((sensor) => (
+                <div
+                  key={sensor.niId}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    gap: 6,
+                    fontSize: 9,
+                    lineHeight: 1.5,
+                    color: "var(--text-secondary)",
+                  }}
+                >
+                  <span
+                    style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                    title={sensor.instrument}
+                  >
+                    {getSensorLabel(sensor.instrument)}
+                  </span>
+                  <span
+                    style={{
+                      fontWeight: 600,
+                      color: "var(--text-primary)",
+                      fontVariantNumeric: "tabular-nums",
+                    }}
+                  >
+                    {formatSensorValue(sensor.value, sensor.unit)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
           {hasRelated && (
             <div style={{ marginTop: 6, paddingTop: 6, borderTop: "1px solid var(--border)" }}>
               {upstream?.map((n) => (
@@ -635,9 +789,29 @@ function DetailPanel({
             padding: "8px 14px",
             borderTop: "1px solid var(--border)",
             display: "flex",
+            flexDirection: "column",
             gap: 6,
           }}
         >
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onReading?.();
+            }}
+            style={{
+              width: "100%",
+              padding: "5px 0",
+              fontSize: 10,
+              fontWeight: 600,
+              background: "rgba(34, 197, 94, 0.12)",
+              color: "var(--color-success, #16A34A)",
+              border: "1px solid var(--border)",
+              borderRadius: 5,
+              cursor: "pointer",
+            }}
+          >
+            📏 Input Reading
+          </button>
           <button
             onClick={(e) => {
               e.stopPropagation();
@@ -694,6 +868,13 @@ function NRWNode({ id, data, selected }: { id: string; data: NRWNodeData; select
   const store = useStoreApi();
 
   const typeName = raw?.type?.name || "";
+  const cardFlowSensor = raw?.sensors?.find(
+    (sensor) => sensor.unit?.toLowerCase() === "l/s" || /flow|debit/i.test(sensor.instrument)
+  );
+  const cardHasApiFlow = (lps ?? 0) > 0 || cardFlowSensor != null;
+  const cardFlow = cardHasApiFlow
+    ? cardFlowSensor?.value ?? lps
+    : raw?.reading?.debitAir ?? null;
   const cursor = "pointer";
   const showToolbar = showDetail && (hovered || selected);
 
@@ -842,7 +1023,7 @@ function NRWNode({ id, data, selected }: { id: string; data: NRWNodeData; select
         >
 {name}
         </div>
-        {lps != null && (
+        {cardFlow != null && (
           <div
             style={{
               fontSize: 11,
@@ -852,7 +1033,7 @@ function NRWNode({ id, data, selected }: { id: string; data: NRWNodeData; select
               marginTop: 1,
             }}
           >
-            Aktual: {lps} L/s
+            {cardHasApiFlow ? "Aktual" : "Input"}: {formatLps(cardFlow)} L/s
           </div>
         )}
         {raw?.retryEndTime ? (
@@ -904,6 +1085,7 @@ function NRWNode({ id, data, selected }: { id: string; data: NRWNodeData; select
       downstream={downstream}
       editable={selected}
       onEdit={onEdit}
+      onReading={data.onReading}
       mode={showDetail}
     />
         </NodeToolbar>
@@ -929,6 +1111,7 @@ function areEqual(
     pd.raw?.lps === nd.raw?.lps &&
     pd.lps === nd.lps &&
     pd.raw?.lastDataAt === nd.raw?.lastDataAt &&
+    pd.raw?.sensors === nd.raw?.sensors &&
     pd.raw?.retryEndTime === nd.raw?.retryEndTime &&
     prev.selected === next.selected
   );

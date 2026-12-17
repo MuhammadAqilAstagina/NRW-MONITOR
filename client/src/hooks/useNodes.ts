@@ -28,6 +28,17 @@ export interface ZoneRef {
   targetNRW: number;
 }
 
+export interface NodeSensorData {
+  /** id & updatedAt hanya ada saat data datang dari GET /api/nodes */
+  id?: number;
+  nodeId?: number;
+  niId: number;
+  instrument: string;
+  value: number;
+  unit: string | null;
+  updatedAt?: string;
+}
+
 export interface NodeData {
   id: number;
   nodeId: string;
@@ -51,6 +62,7 @@ export interface NodeData {
   status: string;
   isLocked: boolean;
   lastDataAt: string | null;
+  sensors?: NodeSensorData[];
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;

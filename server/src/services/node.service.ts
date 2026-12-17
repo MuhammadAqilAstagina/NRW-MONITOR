@@ -33,6 +33,13 @@ interface PositionInput {
   posY?: number | string;
 }
 
+function validateScadaCode(value: string | null | undefined): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === "") return null;
+  if (!/^\d+$/.test(value)) throw new ValidationError("scadaCode must be a single integer");
+  return value;
+}
+
 async function getNodes(zoneId: string | number | null = null, options: GetNodesOptions = {}) {
   const where: Record<string, unknown> = zoneId ? { zoneId: Number(zoneId) } : {};
   return nodeRepository.findAllWithRelations({ where, ...options });
@@ -61,6 +68,7 @@ async function createNode(data: NodePayload, _actorId?: ActorId) {
   } = data;
   if (!nodeId || !name) throw new ValidationError("nodeId & name required");
   if (!typeId) throw new ValidationError("typeId required");
+  const normalizedScadaCode = validateScadaCode(scadaCode);
   const existingNodeId = await nodeRepository.findByNodeId(nodeId);
   if (existingNodeId) throw new ConflictError("Node ID already exists");
   if (zoneId) {
@@ -83,7 +91,7 @@ async function createNode(data: NodePayload, _actorId?: ActorId) {
         location: location || null,
         description: description || null,
         sr: safeFloat(sr),
-        scadaCode: scadaCode || null,
+         scadaCode: normalizedScadaCode ?? null,
         posX: safeFloat(posX) || 0,
         posY: safeFloat(posY) || 0,
       },
@@ -130,7 +138,7 @@ function buildNodeUpdateData(data: NodePayload) {
   if (location !== undefined) updateData.location = location;
   if (description !== undefined) updateData.description = description;
   if (sr !== undefined) updateData.sr = safeFloat(sr);
-  if (scadaCode !== undefined) updateData.scadaCode = scadaCode || null;
+  if (scadaCode !== undefined) updateData.scadaCode = validateScadaCode(scadaCode);
   if (lps !== undefined) updateData.lps = safeFloat(lps);
   if (currentPressure !== undefined) updateData.currentPressure = safeFloat(currentPressure);
   return updateData;
@@ -228,7 +236,7 @@ async function updatePositions(positions: PositionInput[], _actorId?: ActorId) {
 async function updateScadaCode(id: number | string, scadaCode: string | null, _actorId?: ActorId) {
   const node = await nodeRepository.findById(id);
   if (!node) throw new NotFoundError("Node", id);
-  return nodeRepository.updateScadaCode(id, scadaCode);
+  return nodeRepository.updateScadaCode(id, validateScadaCode(scadaCode) ?? null);
 }
 
 async function setNodeStatus(id: number | string, status: string) {

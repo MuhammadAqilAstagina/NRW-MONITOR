@@ -46,7 +46,7 @@ const options = {
             location: { type: "string", nullable: true },
             description: { type: "string", nullable: true },
             sr: { type: "number", nullable: true },
-            scadaCode: { type: "string", nullable: true },
+            scadaCode: { type: "string", nullable: true, description: "Station id as a single integer (digits only)" },
             isActive: { type: "boolean" },
             status: { type: "string", enum: ["ONLINE", "OFFLINE", "ERROR"] },
             isLocked: { type: "boolean" },
@@ -58,6 +58,22 @@ const options = {
             createdAt: { type: "string", format: "date-time" },
             updatedAt: { type: "string", format: "date-time" },
             deletedAt: { type: "string", format: "date-time", nullable: true },
+            sensors: {
+              type: "array",
+              items: { $ref: "#/components/schemas/NodeSensor" },
+            },
+          },
+        },
+        NodeSensor: {
+          type: "object",
+          properties: {
+            id: { type: "integer" },
+            nodeId: { type: "integer" },
+            niId: { type: "integer" },
+            instrument: { type: "string" },
+            value: { type: "number" },
+            unit: { type: "string", nullable: true },
+            updatedAt: { type: "string", format: "date-time" },
           },
         },
         Zone: {

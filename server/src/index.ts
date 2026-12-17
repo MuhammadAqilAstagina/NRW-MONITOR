@@ -6,6 +6,7 @@ import { user as userRepository } from "./repositories/index.ts";
 import { getRedisClient, disconnectRedis } from "./lib/redis.ts";
 import { startSimulator, setSocketIO } from "./simulator/status-simulator.ts";
 import { rateLimit } from "express-rate-limit";
+import { startTelemetryPoller } from "./telemetry/telemetry-poller.ts";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -53,6 +54,18 @@ server.listen(PORT, HOST, () => {
   if (process.env.SIMULATOR_ENABLED === "true") {
     setSocketIO(io);
     startSimulator(15000);
+  }
+  if (process.env.TELEMETRY_ENABLED === "true") {
+    if (process.env.SIMULATOR_ENABLED === "true") {
+      console.error("[Telemetry] TELEMETRY_ENABLED and SIMULATOR_ENABLED cannot both be true");
+    } else {
+      startTelemetryPoller(
+        io,
+        process.env.TELEMETRY_SOURCE_URL || "http://192.168.120.7/a/api-zona1.php",
+        Number(process.env.TELEMETRY_INTERVAL_MS || 5000),
+        Number(process.env.TELEMETRY_TIMEOUT_MS || 4000)
+      );
+    }
   }
 });
 

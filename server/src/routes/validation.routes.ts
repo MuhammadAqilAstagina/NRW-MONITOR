@@ -1,6 +1,6 @@
 import express, { type Request, type Response } from "express";
 import { authenticate, requireRole } from "../middleware/auth.ts";
-import { validateEntity, getDataQualitySummary } from "../services/validation.service.ts";
+import { validateEntity, getDataQualitySummary, getDataQualityReport } from "../services/validation.service.ts";
 
 const router = express.Router();
 
@@ -40,5 +40,14 @@ router.get(
     }
   }
 );
+
+router.get("/data-quality/report", authenticate, requireRole("ADMIN"), async (req, res) => {
+  try {
+    const report = await getDataQualityReport(req.query.zoneId as string | undefined, Number(req.query.staleMinutes) || 30, Number(req.query.iqrMultiplier) || 1.5);
+    res.json({ success: true, data: report });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error instanceof Error ? error.message : String(error) });
+  }
+});
 
 export default router;

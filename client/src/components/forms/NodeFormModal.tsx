@@ -299,6 +299,8 @@ const NodeFormModal = ({
             label="Kode Scada"
             value={form.scadaCode}
             onChange={(e) => handleChange("scadaCode", e.target.value)}
+            inputMode="numeric"
+            pattern="[0-9]*"
             placeholder="mis. 70033"
           />
 

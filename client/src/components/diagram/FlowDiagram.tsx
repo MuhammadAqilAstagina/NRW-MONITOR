@@ -31,7 +31,7 @@ import Dagre from "@dagrejs/dagre";
 import "@xyflow/react/dist/style.css";
 import api from "../../api/axios";
 import { useToast } from "../../context/ToastContext";
-import type { NodeData } from "../../hooks/useNodes";
+import type { NodeData, NodeSensorData } from "../../hooks/useNodes";
 import type { SaveStatus } from "../ui/SaveIndicator";
 import NRWNode, { type NRWNodeData, type RelatedNodeRef } from "./NRWNode";
 import AnnotationNode, { type AnnotationNodeData } from "./AnnotationNode";
@@ -77,6 +77,7 @@ interface FlowDiagramProps {
   activeZoneId: string;
   refreshKey?: number;
   onNodeEdit?: (node: NodeData) => void;
+  onNodeReading?: (node: NodeData) => void;
   onDirtyChange?: (status: SaveStatus) => void;
   onNodesLoaded?: (nodes: NodeData[]) => void;
   onDeleteSelected?: () => void;
@@ -97,12 +98,19 @@ export interface FlowDiagramHandle {
     lastDataAt: string | null,
     retryEndTime: number | null
   ) => void;
+  updateNodeTelemetry: (
+    nodeId: string,
+    lps: number,
+    lastDataAt: string | null,
+    sensors?: NodeSensorData[]
+  ) => void;
   loadData: () => Promise<void>;
 }
 
 function FlowDiagramInner({
   activeZoneId,
   onNodeEdit,
+  onNodeReading,
   refreshKey,
   onDeleteSelected,
   selectedCount,
@@ -225,6 +233,10 @@ function FlowDiagramInner({
   useEffect(() => {
     onNodeEditRef.current = onNodeEdit;
   }, [onNodeEdit]);
+  const onNodeReadingRef = useRef(onNodeReading);
+  useEffect(() => {
+    onNodeReadingRef.current = onNodeReading;
+  }, [onNodeReading]);
 
   function formatNodeData(
     node: NodeData,
@@ -251,6 +263,7 @@ function FlowDiagramInner({
         downstream: downstreamMap[String(node.id)] || [],
         onClick: () => {},
         onEdit: () => onNodeEditRef.current?.(node),
+        onReading: () => onNodeReadingRef.current?.(node),
         onUpdateScadaCode: handleUpdateScadaCode,
         showDetail: onNodeEditRef.current ? "full" : "mini",
       },
@@ -521,15 +534,28 @@ const updateNodeStatus = useCallback(
           lastDataAt,
           retryEndTime,
         };
-        return { ...n, data: { ...n.data, raw: newRaw } };
+        return { ...n, data: { ...n.data, lps, raw: newRaw } };
       })
     );
     rawNodesRef.current = rawNodesRef.current.map((rn) =>
       rn.nodeId === nodeId ? { ...rn, status, isLocked, lps, lastDataAt } : rn
     );
-  },
+ },
   [setNodes]
-);
+ );
+
+ const updateNodeTelemetry = useCallback(
+   (nodeId: string, lps: number, lastDataAt: string | null, sensors?: NodeSensorData[]) => {
+     const sensorPatch = sensors && sensors.length > 0 ? { sensors } : {};
+     setNodes((nds) => nds.map((n) => n.data.raw?.nodeId === nodeId
+        ? { ...n, data: { ...n.data, lps, raw: { ...n.data.raw, lps, lastDataAt, ...sensorPatch } } }
+       : n));
+     rawNodesRef.current = rawNodesRef.current.map((node) =>
+       node.nodeId === nodeId ? { ...node, lps, lastDataAt, ...sensorPatch } : node
+     );
+   },
+   [setNodes]
+ );
 
 useImperativeHandle(
   ref,
@@ -539,17 +565,19 @@ useImperativeHandle(
     getNodes: () => getNodes(),
     runAutoLayout: (dir: string) => runAutoLayout(dir),
     waitForLoad: () => loadDataPromiseRef.current ?? Promise.resolve(),
-    updateNodeStatus: (
+      updateNodeStatus: (
       nodeId: string,
       status: string,
       isLocked: boolean,
       lps: number,
       lastDataAt: string | null,
       retryEndTime: number | null
-    ) => updateNodeStatus(nodeId, status, isLocked, lps, lastDataAt, retryEndTime),
+      ) => updateNodeStatus(nodeId, status, isLocked, lps, lastDataAt, retryEndTime),
+      updateNodeTelemetry: (nodeId, lps, lastDataAt, sensors) =>
+        updateNodeTelemetry(nodeId, lps, lastDataAt, sensors),
     loadData: () => loadData(),
   }),
-  [fitView, zoomTo, getNodes, runAutoLayout, updateNodeStatus]
+  [fitView, zoomTo, getNodes, runAutoLayout, updateNodeStatus, updateNodeTelemetry]
 );
 
   useEffect(() => {

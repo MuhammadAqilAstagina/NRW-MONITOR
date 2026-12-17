@@ -12,6 +12,7 @@ import { Tabs, TabPanel, Button } from "../ui";
 import { useToast } from "../../context/ToastContext";
 import type { NodeData } from "../../hooks/useNodes";
 import type { Zone } from "../../hooks/useZones";
+import ReadingFormModal from "../forms/ReadingFormModal";
 
 const TopologyWizard = lazy(() => import("../import/TopologyWizard"));
 
@@ -160,6 +161,7 @@ const NodesTab = ({
   const [loading, setLoading] = useState(true);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkActionLoading, setBulkActionLoading] = useState(false);
+  const [readingNode, setReadingNode] = useState<PanelNode | null>(null);
   const { showToast } = useToast();
 
   useEffect(() => {
@@ -357,6 +359,13 @@ const NodesTab = ({
                       ) : (
                         <>
                           <button
+                            onClick={() => setReadingNode(node)}
+                            className="text-[10px] px-1.5 py-0.5 rounded bg-success/20 text-success border border-success/30 cursor-pointer hover:bg-success/30"
+                            title="Input reading"
+                          >
+                            📏 Reading
+                          </button>
+                          <button
                             onClick={() => onEdit?.(node)}
                             className="text-[10px] px-1.5 py-0.5 rounded bg-primary/20 text-primary border border-primary/30 cursor-pointer hover:bg-primary/30"
                             title="Edit"
@@ -414,6 +423,7 @@ const NodesTab = ({
           </button>
         </div>
       )}
+      {readingNode && <ReadingFormModal key={readingNode.id} node={readingNode} isOpen={true} onClose={() => setReadingNode(null)} onSaved={loadNodes} />}
       <div className="text-[10px] text-text-muted">{filtered.length} node</div>
     </div>
   );

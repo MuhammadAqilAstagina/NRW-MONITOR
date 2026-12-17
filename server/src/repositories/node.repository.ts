@@ -52,6 +52,7 @@ class NodeRepository extends BaseRepository<"node"> {
             debitAir: true,
           },
         },
+        sensors: true,
         zone: { select: { id: true, name: true, code: true } },
         ...include,
       },
@@ -73,6 +74,7 @@ class NodeRepository extends BaseRepository<"node"> {
             debitAir: true,
           },
         },
+        sensors: true,
         zone: { select: { id: true, name: true, code: true } },
         edgesFrom: {
           select: {

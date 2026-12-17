@@ -7,8 +7,8 @@ import type { NodeData } from "../hooks/useNodes";
 import FlowDiagram, { type FlowDiagramHandle } from "../components/diagram/FlowDiagram";
 import TotalsPanel from "../components/panels/TotalsPanel";
 import NodeTypeLegend from "../components/panels/NodeTypeLegend";
-import { useSocketContext, type StatusUpdatePayload } from "../context/SocketContext";
-import { useSocketEvent } from "../hooks/useSocketEvent";
+import { useSocketContext, type StatusUpdatePayload, type TelemetryUpdatePayload } from "../context/SocketContext";
+import { useSocketEvent, useSocketEvents } from "../hooks/useSocketEvent";
 import { useToast } from "../context/ToastContext";
 import ConnectionStatusWidget from "../components/ui/ConnectionStatusWidget";
 import SaveIndicator, { type SaveStatus } from "../components/ui/SaveIndicator";
@@ -17,6 +17,7 @@ import { useTheme } from "../context/ThemeContext";
 import BatchRecountdown from "../components/diagram/BatchRecountdown";
 
 const NodeFormModal = lazy(() => import("../components/forms/NodeFormModal"));
+const ReadingFormModal = lazy(() => import("../components/forms/ReadingFormModal"));
 const DataNodeManagementPanel = lazy(() => import("../components/panels/DataNodeManagementPanel"));
 
 const BATCH_INTERVAL = 60000;
@@ -70,6 +71,7 @@ const FlowMonitorPage = ({ mode = "monitor" }: { mode?: "monitor" | "dashboard" 
 
   const [showNodeForm, setShowNodeForm] = useState(false);
   const [selectedNode, setSelectedNode] = useState<NodeData | null>(null);
+  const [readingNode, setReadingNode] = useState<NodeData | null>(null);
   const [isFirstNodeInZone, setIsFirstNodeInZone] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -108,7 +110,7 @@ const FlowMonitorPage = ({ mode = "monitor" }: { mode?: "monitor" | "dashboard" 
   }, [debouncedRefresh, isMonitor]);
 
   // Simple refresh events - loop registration
-  simpleRefreshEvents.forEach((event) => useSocketEvent(event, handleSimpleSocketChange));
+  useSocketEvents(simpleRefreshEvents, handleSimpleSocketChange);
 
   // Connection status events - individual handlers
   useSocketEvent(
@@ -172,13 +174,26 @@ const FlowMonitorPage = ({ mode = "monitor" }: { mode?: "monitor" | "dashboard" 
     )
   );
 
-  // join/leave zone on activeZoneId change
+  useSocketEvent(
+    "telemetry:update",
+    useCallback((payload: TelemetryUpdatePayload) => {
+      flowDiagramRef.current?.updateNodeTelemetry(
+        payload.nodeId,
+        payload.lps,
+        payload.lastDataAt,
+        payload.sensors
+      );
+    }, [])
+  );
+
+  // join/leave zone on activeZoneId change; tampilan tanpa pilihan zona
+  // tetap menerima event dari semua zona agar status/debit ter-update live
+  const zoneIdsKey = zones.map((zone) => zone.id).join(",");
   useEffect(() => {
-    if (activeZoneId) {
-      joinZone(activeZoneId);
-      return () => leaveZone(activeZoneId);
-    }
-  }, [activeZoneId, joinZone, leaveZone]);
+    const zoneIds = activeZoneId ? [activeZoneId] : zoneIdsKey.split(",").filter(Boolean);
+    zoneIds.forEach((id) => joinZone(id));
+    return () => zoneIds.forEach((id) => leaveZone(id));
+  }, [activeZoneId, zoneIdsKey, joinZone, leaveZone]);
 
   // cleanup timers on unmount
   useEffect(() => {
@@ -281,6 +296,11 @@ const FlowMonitorPage = ({ mode = "monitor" }: { mode?: "monitor" | "dashboard" 
   const handleNodeEdit = useCallback((node: NodeData) => {
     setSelectedNode(node);
     setShowNodeForm(true);
+    setShowDataPanel(false);
+  }, []);
+
+  const handleNodeReading = useCallback((node: NodeData) => {
+    setReadingNode(node);
     setShowDataPanel(false);
   }, []);
 
@@ -467,6 +487,7 @@ const FlowMonitorPage = ({ mode = "monitor" }: { mode?: "monitor" | "dashboard" 
           activeZoneId={activeZoneId}
           refreshKey={refreshKey}
           onNodeEdit={isAdmin ? handleNodeEdit : undefined}
+          onNodeReading={isAdmin ? handleNodeReading : undefined}
           onDirtyChange={isAdmin ? handleDirtyChange : undefined}
           onNodesLoaded={handleNodesLoaded}
         />
@@ -593,6 +614,18 @@ const FlowMonitorPage = ({ mode = "monitor" }: { mode?: "monitor" | "dashboard" 
               setIsFirstNodeInZone(false);
             }}
             onSave={handleSave}
+          />
+        </Suspense>
+      )}
+
+      {isAdmin && readingNode && (
+        <Suspense fallback={null}>
+          <ReadingFormModal
+            key={readingNode.id}
+            node={readingNode}
+            isOpen={true}
+            onClose={() => setReadingNode(null)}
+            onSaved={handleSave}
           />
         </Suspense>
       )}

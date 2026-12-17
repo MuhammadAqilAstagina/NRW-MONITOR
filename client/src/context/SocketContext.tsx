@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { io, type Socket } from "socket.io-client";
+import type { NodeSensorData } from "../hooks/useNodes";
 
 export interface StatusUpdatePayload {
   nodeId: string;
@@ -18,10 +19,19 @@ export interface StatusUpdatePayload {
   lastDataAt: string | null;
 }
 
+export interface TelemetryUpdatePayload {
+  nodeId: string;
+  lps: number;
+  lastDataAt: string | null;
+  /** snapshot sensor terbaru; tidak dikirim bila station tidak punya sensor */
+  sensors?: NodeSensorData[];
+}
+
 export interface ServerToClientEvents {
   connect: () => void;
   disconnect: () => void;
   "status:update": (payload: StatusUpdatePayload) => void;
+  "telemetry:update": (payload: TelemetryUpdatePayload) => void;
   "node:created": (payload: unknown) => void;
   "node:updated": (payload: unknown) => void;
   "node:deleted": (payload: unknown) => void;
