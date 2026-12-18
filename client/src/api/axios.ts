@@ -15,7 +15,7 @@ const MAX_RETRIES = 3;
 const RETRY_DELAY = 1000;
 
 const api = axios.create({
-  baseURL: "/api",
+  baseURL: window.__NRW_CONFIG__?.apiUrl || "/api",
   headers: { "Content-Type": "application/json" },
   withCredentials: true,
 });

@@ -20,103 +20,90 @@ Sistem monitoring **Non-Revenue Water (NRW)** untuk PDAM — memantau aliran air
 
 ---
 
-## Getting Started
+## Instalasi dan Deployment
 
-### Prerequisites
+### Development dari source
 
-- Node.js >= 20
-- MySQL >= 8
-- npm atau pnpm
-
-### Instalasi
+Syarat: Node.js 20+, Docker Engine, dan Docker Compose. Jalankan dependency:
 
 ```bash
-# Clone repo
-git clone <repo-url>
-cd nrw-monitor-app
-
-# Install dependencies
-cd server && npm install
-cd ../client && npm install
+git clone https://github.com/MuhammadAqilAstagina/NRW-MONITOR.git
+cd NRW-MONITOR
+docker compose up -d
+copy server\.env.example server\.env
+cd server && npm install && npm run dev
 ```
 
-### Konfigurasi
+Terminal kedua:
 
-Buat file `.env` di folder `server/`:
+```bash
+cd client
+npm install
+npm run dev
+```
+
+Buka `http://localhost:5174`. Vite mem-proxy `/api`, `/socket.io`, dan `/config.js` ke `VITE_PROXY_TARGET` (default `http://localhost:3001`). Atur target di `client/.env` bila backend berada di host lain. Runtime production memakai `/config.js`, sehingga URL API dapat diubah melalui env container tanpa rebuild frontend.
+
+### Deployment LAN/WLAN dari Docker Hub
+
+Production memakai satu image aplikasi (`astagina/nrw-monitor:latest`) dan Nginx sebagai reverse proxy HTTP. MySQL dan Redis tetap memakai image official. Tidak perlu domain atau HTTPS untuk akses WLAN.
+
+```bash
+git clone https://github.com/MuhammadAqilAstagina/NRW-MONITOR.git
+cd NRW-MONITOR
+cp .env.prod.example .env
+```
+
+Edit `.env`:
 
 ```env
-DATABASE_URL="mysql://root:password@localhost:3307/nrw_monitor"
-PORT=3001
-CLIENT_URL="http://localhost:5174"
-REDIS_URL="redis://localhost:6379"
-SIMULATOR_ENABLED=true
+CLIENT_URL=http://192.168.1.10
+MYSQL_ROOT_PASSWORD=ganti-password-root
+MYSQL_PASSWORD=ganti-password-aplikasi
+COOKIE_SECURE=false
+COOKIE_SAMESITE=lax
+SIMULATOR_ENABLED=false
+TELEMETRY_ENABLED=false
 ```
 
-Buat file `.env` di folder `client/` (opsional):
-
-```env
-VITE_API_URL=http://localhost:3001
-```
-
-### Database Setup
+Jalankan image dan Nginx:
 
 ```bash
-cd server
-
-# Push schema ke database
-npx prisma db push
-
-# Database dipakai apa adanya (sudah berisi data terkini).
-# `npx prisma db seed` saat ini berjalan sebagai entry no-op (seed master sudah dihapus)
-npx prisma db seed
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml ps
 ```
 
-### Menjalankan
+Akses dari perangkat di WLAN yang sama melalui `http://192.168.1.10`. Buka port 80 pada firewall server dan gunakan IP LAN statis. Port MySQL, Redis, dan Node tidak dipublish ke host.
+
+Import database hanya sekali. **Dump akan menimpa data** karena berisi `DROP TABLE`/`CREATE TABLE`/`INSERT`:
 
 ```bash
-# Terminal 1 — Backend (port 3001)
-cd server && npm run dev
-
-# Terminal 2 — Frontend (port 5174)
-cd client && npm run dev
+docker compose -f docker-compose.prod.yml exec -T mysql \
+  mysql -unrw_user -pPASSWORD_APLIKASI nrw_monitor < deploy/dump.sql
+docker compose -f docker-compose.prod.yml exec app npx prisma migrate deploy
 ```
 
-Simulator status **built-in** (`server/src/simulator/status-simulator.ts`): set
-`SIMULATOR_ENABLED=true` di `server/.env`, lalu jalankan backend — node akan
-diacak statusnya (ONLINE/OFFLINE/ERROR) dan dikirim via event `status:update`.
+Endpoint operasional:
 
-Buka http://localhost:5174
+- Aplikasi: `http://192.168.1.10`
+- Health: `http://192.168.1.10/api/health`
+- Swagger: `http://192.168.1.10/api/docs`
+- Runtime config: `http://192.168.1.10/config.js`
+- Log: `docker compose -f docker-compose.prod.yml logs -f app nginx`
 
----
+Ganti password admin setelah login pertama. `TELEMETRY_SOURCE_URL` hanya dapat dipakai jika server berada di jaringan yang bisa mengakses sumber sensor.
 
-## Deploy ke Linux VPS (Docker)
+### Build dan publish image
 
-Syarat: VPS dengan **Docker Engine + Docker Compose plugin**. Node.js **tidak** diperlukan — seluruh stack (mysql, redis, server, web) berjalan sebagai container.
+Dari root repository:
 
 ```bash
-# 1. Clone branch handover
-git clone -b migrate-typescript <repo-url>
-cd nrw-monitor-app
-
-# 2. Build & jalankan seluruh stack
-docker compose up -d --build
-
-# 3. Import data (sekali saat setup awal!)
-docker exec -i nrw-mysql mysql -u nrw_user -pnrw_password nrw_monitor < deploy/dump.sql
-
-# 4. Selesai — buka http://<ip-vps>
+docker build -f server/Dockerfile -t astagina/nrw-monitor:latest .
+docker push astagina/nrw-monitor:latest
 ```
 
-Catatan penting:
-
-- **Import dump bersifat menimpa** (`DROP TABLE` + `CREATE` + `INSERT`). Jangan jalankan ulang di server yang sudah berjalan — data akan diganti isi dump.
-- Tanpa `deploy/dump.sql` (fresh tanpa data), push schema manual:
-  `docker compose run --rm server npx prisma db push`
-- `SIMULATOR_ENABLED` di `docker-compose.yml` default `true` untuk demo.
-  Untuk data sensor asli, set `false` lalu `docker compose up -d server`.
-- Firewall VPS: buka **port 80**. Port 3001/3307/6379 hanya perlu kalau diakses langsung — tutup jika tidak dipakai.
-- Login memakai user dari dump (`admin`). Ganti password setelah serah-terima.
-- Debug server: `docker logs -f nrw-server`. Health: `curl http://localhost/api/health`
+CI publish otomatis direncanakan melalui tag release `v*`; source code dan dokumentasi tetap berada di GitHub.
 
 ---
 
@@ -133,7 +120,7 @@ nrw-monitor-app/
 │   │   ├── pages/              # FlowMonitorPage, AnalyticsPage, MasterDataPage, ...
 │   │   └── styles/             # Tailwind + CSS custom properties
 │   ├── e2e/                    # Playwright (auth.spec.js)
-│   └── vite.config.js          # dev port 5174 + proxy ke :3001
+│   └── vite.config.js          # dev port 5174 + configurable proxy
 ├── server/                     # Express 5 + TypeScript
 │   ├── src/
 │   │   ├── config/             # swagger.ts
@@ -151,7 +138,9 @@ nrw-monitor-app/
 │   │   ├── seed.all.ts         # entry seed
 │   │   └── seed.users.ts       # seed user admin
 │   └── .env
-├── docker-compose.yml          # MySQL :3307, Redis :6379
+├── deploy/nginx/nrw.conf       # Reverse proxy HTTP untuk deployment LAN
+├── docker-compose.yml          # Dependency development: MySQL + Redis
+├── docker-compose.prod.yml     # App image + Nginx + MySQL + Redis
 └── AGENTS.md                   # Panduan proyek untuk AI agents
 ```
 
@@ -325,7 +314,7 @@ Project ini memakai dua sumber distribusi:
 - **GitHub**: source code, dokumentasi, dan CI.
 - **Docker Hub**: image aplikasi siap jalan: `astagina/nrw-monitor:latest`.
 
-Image aplikasi bersifat all-in-one: Express menyajikan API, Socket.IO, dan frontend React dari port `3001`. MySQL dan Redis tetap memakai image official dan menyimpan data di Docker volume.
+Image aplikasi bersifat all-in-one: Express menyajikan API, Socket.IO, dan frontend React dari port `3001`. Nginx menjadi reverse proxy pada port `80`. MySQL dan Redis tetap memakai image official dan menyimpan data di Docker volume.
 
 ### Menjalankan dari source code
 

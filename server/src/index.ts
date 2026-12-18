@@ -8,8 +8,16 @@ import { startSimulator, setSocketIO } from "./simulator/status-simulator.ts";
 import { rateLimit } from "express-rate-limit";
 import { startTelemetryPoller } from "./telemetry/telemetry-poller.ts";
 import dotenv from "dotenv";
+import { validateEnvironment } from "./config/env.ts";
 
 dotenv.config();
+
+try {
+  validateEnvironment(process.env);
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+}
 
 const PORT = Number(process.env.PORT);
 const HOST = "0.0.0.0";

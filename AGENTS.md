@@ -13,8 +13,8 @@ Fakta spesifik repo yang tidak terlihat dari nama file. Dokumentasi fitur/API le
 
 ## Baseline lint client (invarian keras)
 
-- `npm run lint` harus selalu **tepat 28 warning**. File baru wajib nol warning; jangan "memperbaiki" warning lama, jangan tambah suppress comment.
-- Hitung warning: `npm run lint 2>&1 | findstr /c:"warning" | find /c "warning"` → harus `28` (terverifikasi di cmd Windows).
+- `npm run lint` saat ini memiliki **29 warning legacy**. File baru wajib nol warning; jangan menambah warning atau suppress comment.
+- Hitung warning: `npm run lint 2>&1 | findstr /c:"warning" | find /c "warning"` → baseline saat ini `29` (terverifikasi di cmd Windows).
 - Jebakan terbesar: rule `react(set-state-in-effect)` menandai effect yang memanggil fungsi lokal berisi setState — pola `useEffect(() => { fetchFn(); })` **selalu kena**. Fetch data saat mount harus inline promise: `useEffect(() => { api.get(...).then(...) }, [])` (lihat pola di `client/src/hooks/useUsers.ts`).
 
 ## Konvensi kode

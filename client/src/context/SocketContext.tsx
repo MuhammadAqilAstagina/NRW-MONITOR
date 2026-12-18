@@ -89,7 +89,7 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
   const joinedZonesRef = useRef(new Set<number | string>());
 
   useEffect(() => {
-    const newSocket: AppSocket = io(window.location.origin, {
+    const newSocket: AppSocket = io(window.__NRW_CONFIG__?.socketUrl || window.location.origin, {
       transports: ["websocket", "polling"],
       autoConnect: true,
     });

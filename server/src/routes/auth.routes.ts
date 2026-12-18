@@ -9,12 +9,15 @@ const router = express.Router();
 
 const SESSION_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 
+function cookieOptions() {
+  const secure = process.env.COOKIE_SECURE === "true" || (process.env.COOKIE_SECURE === undefined && process.env.NODE_ENV === "production");
+  const sameSite = process.env.COOKIE_SAMESITE || (process.env.NODE_ENV === "production" ? "strict" : "lax");
+  return { httpOnly: true, secure, sameSite: sameSite as "lax" | "strict" | "none", path: "/" };
+}
+
 function setSessionCookie(res: Response, sessionId: string) {
   res.cookie("sessionId", sessionId, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
-    path: "/",
+    ...cookieOptions(),
     maxAge: SESSION_MAX_AGE,
   });
 }
@@ -64,12 +67,7 @@ router.post("/logout", async (req: Request<Record<string, string>>, res: Respons
     if (sessionId) {
       await authService.logout(sessionId);
     }
-    res.clearCookie("sessionId", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "strict" : "lax",
-      path: "/",
-    });
+    res.clearCookie("sessionId", cookieOptions());
     apiResponse(res, { data: { message: "Logged out" } });
   } catch (error) {
     handleError(res, error);

@@ -15,6 +15,7 @@ import prisma from "./lib/prisma.ts";
 import { getRedisClient } from "./lib/redis.ts";
 import { optionalAuth } from "./middleware/auth.ts";
 import { swaggerSpec, swaggerUi } from "./config/swagger.ts";
+import { buildRuntimeConfig } from "./config/runtime-config.ts";
 
 import authRouter from "./routes/auth.routes.ts";
 import nodesRouter from "./routes/nodes.routes.ts";
@@ -50,6 +51,13 @@ const limiter = rateLimit({
   message: { success: false, error: "Terlalu banyak request, coba lagi nanti." },
 });
 app.use("/api", limiter);
+
+app.get("/config.js", (_req, res) => {
+  const config = JSON.stringify(buildRuntimeConfig(process.env));
+  res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.send(`window.__NRW_CONFIG__ = ${config};`);
+});
 
 app.use(express.static(CLIENT_DIST));
 
@@ -146,7 +154,7 @@ app.use("/api/export", exportRouter);
 app.use("/api", validationRouter);
 
 app.use((req, res, next) => {
-  if (req.method !== "GET" || req.path.startsWith("/api") || req.path.startsWith("/socket.io")) {
+  if (req.method !== "GET" || req.path === "/config.js" || req.path.startsWith("/api") || req.path.startsWith("/socket.io")) {
     next();
     return;
   }

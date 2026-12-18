@@ -16,8 +16,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    networks:
-      - nrw-network
+    networks: [nrw-network]
 
   redis:
     image: redis:7-alpine
@@ -31,90 +30,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    networks:
-      - nrw-network
-
-  server:
-    build: ./server
-    image: nrw-server
-    container_name: nrw-server
-    environment:
-      PORT: "3001"
-      DATABASE_URL: "mysql://nrw_user:nrw_password@mysql:3306/nrw_monitor"
-      REDIS_URL: "redis://redis:6379"
-      CLIENT_URL: "http://localhost"
-      # ubah "false" untuk produksi / data sensor asli
-      SIMULATOR_ENABLED: "false"
-      TELEMETRY_ENABLED: "${TELEMETRY_ENABLED:-false}"
-      TELEMETRY_SOURCE_URL: "${TELEMETRY_SOURCE_URL:-}"
-      TELEMETRY_INTERVAL_MS: "${TELEMETRY_INTERVAL_MS:-5000}"
-      TELEMETRY_TIMEOUT_MS: "${TELEMETRY_TIMEOUT_MS:-4000}"
-    ports:
-      - "3001:3001"
-    depends_on:
-      mysql:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 20s
-    networks:
-      - nrw-network
-    restart: unless-stopped
-
-  web:
-    build: ./client
-    image: nrw-client
-    container_name: nrw-web
-    ports:
-      - "80:80"
-    volumes:
-      - ./deploy/apache-httpd.conf:/usr/local/apache2/conf/httpd.conf:ro
-    depends_on:
-      - server
-    networks:
-      - nrw-network
-    restart: unless-stopped
-
-  # mosquitto:
-  #   image: eclipse-mosquitto:2
-  #   container_name: nrw-mosquitto
-  #   ports:
-  #     - "1883:1883"
-  #     - "9001:9001"
-  #   volumes:
-  #     - ./mosquitto/config:/mosquitto/config
-  #     - mosquitto_data:/mosquitto/data
-  #     - mosquitto_log:/mosquitto/log
-  #   networks:
-  #     - nrw-network
-
-  # nodered:
-  #   image: nodered/node-red:latest
-  #   container_name: node-red
-  #   restart: unless-stopped
-  #   ports:
-  #     - "1880:1880"
-  #   volumes:
-  #     - node-red-data:/data
-  #     - ./server/data:/data/simulation-data:ro
-  #   environment:
-  #     - MQTT_BROKER=mqtt://mosquitto:1883
-  #   depends_on:
-  #     - mosquitto
-  #   networks:
-  #     - nrw-network
+    networks: [nrw-network]
 
 volumes:
   mysql_data:
   redis_data:
-  # mosquitto_data:
-  # mosquitto_log:
-  # node-red-data:
 
 networks:
   nrw-network:
