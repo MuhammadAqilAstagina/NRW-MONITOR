@@ -1,6 +1,6 @@
 // Tipe bersama untuk seluruh server
 
-export type Role = "ADMIN";
+export type Role = "ADMIN" | "OPERATOR";
 
 export interface SessionUser {
   id: number;

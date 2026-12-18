@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import type { User } from "@prisma/client";
-import { UnauthorizedError, ValidationError, NotFoundError } from "../utils/errors.ts";
+import { UnauthorizedError, ValidationError, NotFoundError, ConflictError } from "../utils/errors.ts";
 import { user as userRepository } from "../repositories/index.ts";
 
 // session expiry in days
@@ -30,7 +30,7 @@ async function verifyPassword(password: string, hash: string): Promise<boolean> 
 }
 
 function hasRole(userRole: string, ...allowedRoles: string[]): boolean {
-  const hierarchy: Record<string, number> = { ADMIN: 3 };
+  const hierarchy: Record<string, number> = { ADMIN: 3, OPERATOR: 2 };
   const userLevel = hierarchy[userRole] || 0;
   return allowedRoles.some((role) => userLevel >= (hierarchy[role] || 0));
 }
@@ -143,53 +143,60 @@ async function getMe(userId: number | string) {
   return sanitizeUser(user);
 }
 
-interface AdminResetOptions {
+interface CreateUserPayload {
+  username: string;
+  name: string;
+  password: string;
   forceChange?: boolean;
-  currentUserId?: number | string;
 }
 
-async function adminResetPassword(
-  targetUserId: number | string,
-  newPassword: string,
-  options: AdminResetOptions = {}
-): Promise<{ success: boolean; message: string; sessionId?: string }> {
-  if (!newPassword || newPassword.length < 6) {
-    throw new ValidationError("Password must be at least 6 characters");
+async function createOperator({ username, name, password, forceChange = true }: CreateUserPayload) {
+  const normalizedUsername = username.trim().toLowerCase();
+  const normalizedName = name.trim();
+  if (!/^[a-z0-9._-]{3,50}$/.test(normalizedUsername)) {
+    throw new ValidationError("Username must be 3-50 characters using letters, numbers, dot, underscore, or hyphen");
   }
+  if (!normalizedName || normalizedName.length > 100) throw new ValidationError("Name is required and must be at most 100 characters");
+  if (password.length < 6) throw new ValidationError("Password must be at least 6 characters");
+  if (await userRepository.findByUsername(normalizedUsername)) throw new ConflictError("Username already exists");
 
-  const user = await userRepository.findById<User>(targetUserId);
-  if (!user) {
-    throw new NotFoundError("User", targetUserId);
-  }
-
-  const passwordHash = await hashPassword(newPassword);
-
-  await userRepository.update(targetUserId, {
-    passwordHash,
-    isFirstLogin: options.forceChange === true,
-    lastPasswordChangeAt: new Date(),
+  const user = await userRepository.create<User>({
+    username: normalizedUsername,
+    name: normalizedName,
+    passwordHash: await hashPassword(password),
+    role: "OPERATOR",
+    isActive: true,
+    isFirstLogin: forceChange,
   });
+  return sanitizeUser(user);
+}
 
-  await userRepository.deleteAllUserSessions(targetUserId);
-
-  // Self-reset: sesi admin sendiri ikut terhapus di atas — terbitkan sesi baru
-  // agar tetap login (pola sama dengan changePassword).
-  const isSelf =
-    options.currentUserId !== undefined && String(options.currentUserId) === String(targetUserId);
-
-  if (isSelf) {
-    const sessionId = generateSessionId();
+async function updateOwnProfile(userId: number | string, username: string, currentPassword: string, newPassword?: string) {
+  const currentUser = await userRepository.findById<User>(userId);
+  if (!currentUser || !(await verifyPassword(currentPassword, currentUser.passwordHash))) {
+    throw new UnauthorizedError("Current password is incorrect");
+  }
+  const normalizedUsername = username.trim().toLowerCase();
+  if (!/^[a-z0-9._-]{3,50}$/.test(normalizedUsername)) throw new ValidationError("Invalid username");
+  const existing = await userRepository.findByUsername(normalizedUsername);
+  if (existing && String(existing.id) !== String(userId)) throw new ConflictError("Username already exists");
+  if (newPassword !== undefined && newPassword.length < 6) throw new ValidationError("Password must be at least 6 characters");
+  const data: Record<string, unknown> = { username: normalizedUsername };
+  if (newPassword !== undefined) {
+    data.passwordHash = await hashPassword(newPassword);
+    data.isFirstLogin = false;
+    data.lastPasswordChangeAt = new Date();
+  }
+  const user = await userRepository.update<User>(userId, data);
+  let sessionId: string | undefined;
+  if (newPassword !== undefined) {
+    await userRepository.deleteAllUserSessions(userId);
+    sessionId = generateSessionId();
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + SESSION_EXPIRY_DAYS);
-    await userRepository.createSession(user.id, sessionId, expiresAt);
-    return {
-      success: true,
-      message: `Password for ${user.username} has been reset`,
-      sessionId,
-    };
+    await userRepository.createSession(userId, sessionId, expiresAt);
   }
-
-  return { success: true, message: `Password for ${user.username} has been reset` };
+  return { user: sanitizeUser(user), sessionId };
 }
 
 async function getUsers() {
@@ -207,7 +214,8 @@ export {
   login,
   validateSession,
   changePassword,
-  adminResetPassword,
+  createOperator,
+  updateOwnProfile,
   getUsers,
   logout,
   getMe,

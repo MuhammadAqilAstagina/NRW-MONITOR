@@ -7,7 +7,7 @@ const router = express.Router();
 router.post(
   "/check",
   authenticate,
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const { entityType, data, context } = req.body;
@@ -27,7 +27,7 @@ router.post(
 router.get(
   "/data-quality/summary",
   authenticate,
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const summary = await getDataQualitySummary();
@@ -41,7 +41,7 @@ router.get(
   }
 );
 
-router.get("/data-quality/report", authenticate, requireRole("ADMIN"), async (req, res) => {
+router.get("/data-quality/report", authenticate, requireRole("OPERATOR"), async (req, res) => {
   try {
     const report = await getDataQualityReport(req.query.zoneId as string | undefined, Number(req.query.staleMinutes) || 30, Number(req.query.iqrMultiplier) || 1.5);
     res.json({ success: true, data: report });

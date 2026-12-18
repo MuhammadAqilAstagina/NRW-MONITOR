@@ -26,7 +26,7 @@ router.get("/:id", async (req: Request<Record<string, string>>, res: Response) =
 
 router.post(
   "/",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const meterType = await meterTypeService.createMeterType(req.body);
@@ -39,7 +39,7 @@ router.post(
 
 router.put(
   "/:id",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const meterType = await meterTypeService.updateMeterType(req.params.id, req.body);
@@ -52,7 +52,7 @@ router.put(
 
 router.delete(
   "/:id",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const result = await meterTypeService.deleteMeterType(req.params.id);

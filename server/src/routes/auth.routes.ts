@@ -83,7 +83,7 @@ router.get("/me", authenticate, async (req: Request<Record<string, string>>, res
   }
 });
 
-router.get("/users", authenticate, requireRole("ADMIN"), async (_req: Request, res: Response) => {
+router.get("/users", authenticate, requireRole("OPERATOR"), async (_req: Request, res: Response) => {
   try {
     const users = await authService.getUsers();
     apiResponse(res, { data: users });
@@ -93,24 +93,31 @@ router.get("/users", authenticate, requireRole("ADMIN"), async (_req: Request, r
 });
 
 router.post(
-  "/admin/reset-password",
+  "/users",
   authenticate,
   requireRole("ADMIN"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
-      const { userId, newPassword, forceChange } = req.body;
-      if (!userId || !newPassword) throw new ValidationError("userId & newPassword required");
-
-      const result = await authService.adminResetPassword(userId, newPassword, {
-        forceChange: forceChange === true,
-        currentUserId: req.user!.id,
-      });
-      if (result.sessionId) setSessionCookie(res, result.sessionId);
-      apiResponse(res, { data: result });
+      const { username, name, password, forceChange } = req.body;
+      if (!username || !name || !password) throw new ValidationError("username, name & password required");
+      const user = await authService.createOperator({ username, name, password, forceChange: forceChange !== false });
+      apiResponse(res, { data: user, status: 201 });
     } catch (error) {
       handleError(res, error);
     }
   }
 );
+
+router.patch("/me", authenticate, async (req: Request<Record<string, string>>, res: Response) => {
+  try {
+    const { username, currentPassword, newPassword } = req.body;
+    if (!username || !currentPassword) throw new ValidationError("username & currentPassword required");
+    const result = await authService.updateOwnProfile(req.user!.id, username, currentPassword, newPassword);
+    if (result.sessionId) setSessionCookie(res, result.sessionId);
+    apiResponse(res, { data: result.user });
+  } catch (error) {
+    handleError(res, error);
+  }
+});
 
 export default router;

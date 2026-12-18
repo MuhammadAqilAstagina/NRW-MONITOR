@@ -45,7 +45,7 @@ router.get("/:id", async (req: Request<Record<string, string>>, res: Response) =
 router.post(
   "/",
   authenticate,
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const actorId = getActorId(req);
@@ -65,7 +65,7 @@ router.post(
 router.put(
   "/:id",
   authenticate,
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const actorId = getActorId(req);
@@ -85,7 +85,7 @@ router.put(
 router.delete(
   "/:id",
   authenticate,
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const actorId = getActorId(req);

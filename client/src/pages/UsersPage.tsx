@@ -1,19 +1,21 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useUsers } from "../hooks/useUsers";
-import { useAuth, type AuthUser } from "../context/AuthContext";
+import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 
 const UsersPage = () => {
   const navigate = useNavigate();
   const { user: currentUser } = useAuth();
   const { showToast } = useToast();
-  const { users, loading, error, resetUserPassword } = useUsers();
+  const { users, loading, error, createUser } = useUsers();
 
   const [search, setSearch] = useState("");
-  const [resetTarget, setResetTarget] = useState<AuthUser | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newUsername, setNewUsername] = useState("");
+  const [newName, setNewName] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [forceChange, setForceChange] = useState(false);
+  const [forceChange, setForceChange] = useState(true);
   const [saving, setSaving] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
 
@@ -27,8 +29,10 @@ const UsersPage = () => {
     );
   });
 
-  function openReset(u: AuthUser) {
-    setResetTarget(u);
+  function openCreate() {
+    setCreateOpen(true);
+    setNewUsername("");
+    setNewName("");
     setNewPassword("");
     setForceChange(false);
     setResetError(null);
@@ -36,18 +40,13 @@ const UsersPage = () => {
 
   async function handleReset(e: FormEvent) {
     e.preventDefault();
-    if (!resetTarget || newPassword.length < 6) return;
+    if (!newUsername || !newName || newPassword.length < 6) return;
     setSaving(true);
     setResetError(null);
     try {
-      await resetUserPassword(resetTarget.id, newPassword, forceChange);
-      showToast(
-        forceChange
-          ? `Password ${resetTarget.username} direset — user wajib ganti saat login berikutnya`
-          : `Password ${resetTarget.username} berhasil direset`,
-        "success"
-      );
-      setResetTarget(null);
+      await createUser({ username: newUsername, name: newName, password: newPassword, forceChange });
+      showToast(`Operator ${newUsername} berhasil dibuat`, "success");
+      setCreateOpen(false);
     } catch (err) {
       const e = err as { response?: { data?: { error?: string } }; message: string };
       setResetError(e.response?.data?.error || e.message);
@@ -75,12 +74,18 @@ const UsersPage = () => {
             <h1 className="text-xl font-bold text-text-primary">Users</h1>
             <p className="text-xs text-text-muted mt-1">{users.length} user terdaftar</p>
           </div>
-          <button
-            onClick={() => navigate("/dashboard")}
+          <div className="flex gap-2">
+          {currentUser?.role === "ADMIN" && <button onClick={openCreate}
+            className="px-3 py-1.5 text-xs font-semibold bg-bg-card border border-border rounded-lg hover:bg-bg-hover cursor-pointer"
+          >
+            + Tambah Operator
+          </button>}
+          <button onClick={() => navigate("/dashboard")}
             className="px-3 py-1.5 text-xs font-semibold bg-bg-card border border-border rounded-lg hover:bg-bg-hover cursor-pointer"
           >
             ← Kembali
           </button>
+          </div>
         </div>
 
         {error && (
@@ -148,31 +153,24 @@ const UsersPage = () => {
                   <td className="px-4 py-2.5 text-text-secondary">
                     {formatLastLogin(u.lastLoginAt)}
                   </td>
-                  <td className="px-4 py-2.5 text-right">
-                    <button
-                      onClick={() => openReset(u)}
-                      className="text-primary hover:underline cursor-pointer bg-transparent border-none text-xs"
-                    >
-                      Reset Password
-                    </button>
-                  </td>
+                  <td className="px-4 py-2.5 text-right text-text-muted">—</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
 
-        {resetTarget && (
+        {createOpen && (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
-            onClick={() => setResetTarget(null)}
+            onClick={() => setCreateOpen(false)}
           >
             <div
               className="bg-bg-card rounded-xl border border-border shadow-lg w-full max-w-sm p-5"
               onClick={(e) => e.stopPropagation()}
             >
               <h3 className="text-sm font-bold text-text-primary mb-1">
-                Reset Password — {resetTarget.username}
+                Tambah Operator
               </h3>
               <p className="text-[11px] text-text-muted mb-4">
                 Semua sesi login user ini akan diakhiri.
@@ -180,18 +178,22 @@ const UsersPage = () => {
               <form onSubmit={handleReset} className="flex flex-col gap-3">
                 <div>
                   <label className="block text-[10px] font-semibold text-text-muted mb-1">
-                    Password Baru *
+                    Username *
                   </label>
                   <input
-                    type="password"
+                    type="text"
                     required
-                    minLength={6}
                     autoFocus
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
+                    value={newUsername}
+                    onChange={(e) => setNewUsername(e.target.value)}
                     className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg outline-none focus:border-primary"
-                    placeholder="Minimal 6 karakter"
+                    placeholder="Username operator"
                   />
+                </div>
+                <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Nama operator" required className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg" />
+                <div>
+                  <label className="block text-[10px] font-semibold text-text-muted mb-1">Password Awal *</label>
+                  <input type="password" required minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full px-3 py-2 text-xs bg-bg-input border border-border rounded-lg" placeholder="Minimal 6 karakter" />
                 </div>
                 <label className="flex items-start gap-2 cursor-pointer">
                   <input
@@ -215,7 +217,7 @@ const UsersPage = () => {
                 <div className="flex gap-2 mt-1">
                   <button
                     type="button"
-                    onClick={() => setResetTarget(null)}
+                    onClick={() => setCreateOpen(false)}
                     className="flex-1 py-2 text-xs font-semibold bg-bg-sidebar border border-border rounded-lg hover:bg-bg-hover cursor-pointer"
                   >
                     Batal
@@ -225,7 +227,7 @@ const UsersPage = () => {
                     disabled={saving || newPassword.length < 6}
                     className="flex-1 py-2 text-xs font-semibold bg-primary text-white rounded-lg hover:opacity-90 cursor-pointer disabled:opacity-50"
                   >
-                    {saving ? "Menyimpan..." : "Reset"}
+                    {saving ? "Menyimpan..." : "Buat Operator"}
                   </button>
                 </div>
               </form>

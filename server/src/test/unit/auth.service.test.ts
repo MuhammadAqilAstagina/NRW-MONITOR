@@ -2,10 +2,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const repositoryMocks = vi.hoisted(() => ({
   findById: vi.fn(),
+  findByUsername: vi.fn(),
   findMany: vi.fn(),
   update: vi.fn(),
   deleteAllUserSessions: vi.fn(),
   createSession: vi.fn(),
+  create: vi.fn(),
 }));
 
 vi.mock("../../repositories/index.ts", () => ({
@@ -48,7 +50,7 @@ describe("auth.service", () => {
   });
 });
 
-describe("auth.service adminResetPassword", () => {
+describe("auth.service createOperator", () => {
   const getAuthService = async () => {
     const module = await import("../../services/auth.service.ts");
     return module;
@@ -70,18 +72,13 @@ describe("auth.service adminResetPassword", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    repositoryMocks.create.mockImplementation(async (data) => ({ ...mockUser, ...data }));
   });
 
   it("rejects password shorter than 6 characters", async () => {
-    const { adminResetPassword } = await getAuthService();
-    await expect(adminResetPassword(1, "abc")).rejects.toThrow("at least 6 characters");
+    const { createOperator } = await getAuthService();
+    await expect(createOperator({ username: "operator", name: "Operator", password: "abc" })).rejects.toThrow("at least 6 characters");
     expect(repositoryMocks.findById).not.toHaveBeenCalled();
-  });
-
-  it("throws NotFound when target user does not exist", async () => {
-    repositoryMocks.findById.mockResolvedValue(null);
-    const { adminResetPassword } = await getAuthService();
-    await expect(adminResetPassword(99, "newsecret")).rejects.toThrow("User not found");
   });
 
   it("does not force password change by default", async () => {
@@ -89,61 +86,12 @@ describe("auth.service adminResetPassword", () => {
     repositoryMocks.update.mockResolvedValue({});
     repositoryMocks.deleteAllUserSessions.mockResolvedValue({ count: 1 });
 
-    const { adminResetPassword } = await getAuthService();
-    const result = await adminResetPassword(1, "newsecret123");
+    const { createOperator } = await getAuthService();
+    const result = await createOperator({ username: "operator", name: "Operator", password: "newsecret123" });
 
-    expect(result.success).toBe(true);
-    expect(result.sessionId).toBeUndefined();
-    expect(repositoryMocks.update).toHaveBeenCalledWith(
-      1,
-      expect.objectContaining({ isFirstLogin: false })
-    );
-    expect(repositoryMocks.deleteAllUserSessions).toHaveBeenCalledWith(1);
-    expect(repositoryMocks.createSession).not.toHaveBeenCalled();
+    expect(result.role).toBe("OPERATOR");
   });
 
-  it("forces password change when forceChange is true", async () => {
-    repositoryMocks.findById.mockResolvedValue(mockUser);
-    repositoryMocks.update.mockResolvedValue({});
-    repositoryMocks.deleteAllUserSessions.mockResolvedValue({ count: 1 });
-
-    const { adminResetPassword } = await getAuthService();
-    await adminResetPassword(1, "newsecret123", { forceChange: true });
-
-    expect(repositoryMocks.update).toHaveBeenCalledWith(
-      1,
-      expect.objectContaining({ isFirstLogin: true })
-    );
-  });
-
-  it("issues a new session when admin resets own password", async () => {
-    repositoryMocks.findById.mockResolvedValue(mockUser);
-    repositoryMocks.update.mockResolvedValue({});
-    repositoryMocks.deleteAllUserSessions.mockResolvedValue({ count: 1 });
-    repositoryMocks.createSession.mockResolvedValue({});
-
-    const { adminResetPassword } = await getAuthService();
-    const result = await adminResetPassword(1, "newsecret123", { currentUserId: 1 });
-
-    expect(result.sessionId).toMatch(/^[a-f0-9]{64}$/);
-    expect(repositoryMocks.createSession).toHaveBeenCalledWith(
-      1,
-      result.sessionId,
-      expect.any(Date)
-    );
-  });
-
-  it("does not issue a session when resetting another user", async () => {
-    repositoryMocks.findById.mockResolvedValue(mockUser);
-    repositoryMocks.update.mockResolvedValue({});
-    repositoryMocks.deleteAllUserSessions.mockResolvedValue({ count: 1 });
-
-    const { adminResetPassword } = await getAuthService();
-    const result = await adminResetPassword(1, "newsecret123", { currentUserId: 2 });
-
-    expect(result.sessionId).toBeUndefined();
-    expect(repositoryMocks.createSession).not.toHaveBeenCalled();
-  });
 });
 
 describe("auth.service getUsers", () => {

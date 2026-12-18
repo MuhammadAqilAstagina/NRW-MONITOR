@@ -32,7 +32,7 @@ router.get("/", async (req: Request<Record<string, string>>, res: Response) => {
 
 router.post(
   "/",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const actorId = getActorId(req);
@@ -52,7 +52,7 @@ router.post(
 
 router.put(
   "/:id",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const actorId = getActorId(req);
@@ -72,7 +72,7 @@ router.put(
 
 router.post(
   "/bulk-create",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const actorId = getActorId(req);
@@ -98,7 +98,7 @@ router.post(
 
 router.get(
   "/suggest-topology",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const { zoneId } = req.query;
@@ -112,7 +112,7 @@ router.get(
 
 router.delete(
   "/:id",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const actorId = getActorId(req);

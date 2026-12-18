@@ -42,7 +42,7 @@ router.get("/:id", async (req: Request<Record<string, string>>, res: Response) =
 
 router.post(
   "/",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const actorId = getActorId(req);
@@ -63,7 +63,7 @@ router.post(
 
 router.put(
   "/:id",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const actorId = getActorId(req);
@@ -84,7 +84,7 @@ router.put(
 
 router.delete(
   "/:id",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const actorId = getActorId(req);
@@ -110,7 +110,7 @@ router.delete(
 
 router.delete(
   "/:id/hard",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const result = await nodeService.hardDeleteNode(req.params.id);
@@ -132,7 +132,7 @@ router.delete(
 
 router.put(
   "/:id/position",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const actorId = getActorId(req);
@@ -152,7 +152,7 @@ router.put(
 
 router.put(
   "/positions/batch",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const actorId = getActorId(req);
@@ -170,7 +170,7 @@ router.put(
 
 router.put(
   "/:id/scada-code",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const actorId = getActorId(req);
@@ -186,7 +186,7 @@ router.put(
 
 router.put(
   "/:id/status",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const { status } = req.body;
@@ -215,7 +215,7 @@ router.put(
 
 router.put(
   "/:id/lock",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const node = await nodeService.lockNode(req.params.id);

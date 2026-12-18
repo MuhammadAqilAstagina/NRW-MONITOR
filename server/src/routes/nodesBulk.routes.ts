@@ -11,7 +11,7 @@ const router = express.Router();
 
 router.post(
   "/bulk-create",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const { nodes } = req.body;
@@ -76,7 +76,7 @@ router.post(
 
 router.delete(
   "/bulk-delete",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const { ids } = req.body;
@@ -136,7 +136,7 @@ router.delete(
 
 router.put(
   "/bulk-update-zone",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const { ids, zoneId } = req.body;
@@ -178,7 +178,7 @@ router.put(
 
 router.post(
   "/bulk-hard-delete",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const { ids } = req.body;

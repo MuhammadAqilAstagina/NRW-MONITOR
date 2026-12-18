@@ -18,7 +18,7 @@ router.get("/", async (req: Request<Record<string, string>>, res: Response) => {
 
 router.post(
   "/",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const annotation = await annotationService.createAnnotation(req.body);
@@ -34,7 +34,7 @@ router.post(
 
 router.put(
   "/:id",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const annotation = await annotationService.updateAnnotation(req.params.id, req.body);
@@ -50,7 +50,7 @@ router.put(
 
 router.delete(
   "/:id",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const result = await annotationService.deleteAnnotation(req.params.id);

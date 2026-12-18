@@ -19,7 +19,7 @@ router.get("/:nodeId", async (req: Request<Record<string, string>>, res: Respons
 
 router.put(
   "/:nodeId",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const actorId = getActorId(req);

@@ -42,7 +42,7 @@ const AppRoutes = () => {
         <Route
           path="/dashboard/analytics"
           element={
-            <ProtectedRoute requiredRole="ADMIN">
+            <ProtectedRoute requiredRole="OPERATOR">
               <AnalyticsPage />
             </ProtectedRoute>
           }
@@ -50,7 +50,7 @@ const AppRoutes = () => {
         <Route
           path="/dashboard/master-data"
           element={
-            <ProtectedRoute requiredRole="ADMIN">
+            <ProtectedRoute requiredRole="OPERATOR">
               <MasterDataPage />
             </ProtectedRoute>
           }
@@ -58,7 +58,7 @@ const AppRoutes = () => {
         <Route
           path="/dashboard/master-data/node-types"
           element={
-            <ProtectedRoute requiredRole="ADMIN">
+            <ProtectedRoute requiredRole="OPERATOR">
               <NodeTypesPage />
             </ProtectedRoute>
           }
@@ -66,7 +66,7 @@ const AppRoutes = () => {
         <Route
           path="/dashboard/master-data/meter-types"
           element={
-            <ProtectedRoute requiredRole="ADMIN">
+            <ProtectedRoute requiredRole="OPERATOR">
               <MeterTypesPage />
             </ProtectedRoute>
           }
@@ -74,7 +74,7 @@ const AppRoutes = () => {
         <Route
           path="/dashboard/master-data/topology"
           element={
-            <ProtectedRoute requiredRole="ADMIN">
+            <ProtectedRoute requiredRole="OPERATOR">
               <TopologyPage />
             </ProtectedRoute>
           }
@@ -82,7 +82,7 @@ const AppRoutes = () => {
         <Route
           path="/dashboard/users"
           element={
-            <ProtectedRoute requiredRole="ADMIN">
+            <ProtectedRoute requiredRole="OPERATOR">
               <UsersPage />
             </ProtectedRoute>
           }
@@ -90,7 +90,7 @@ const AppRoutes = () => {
         <Route
           path="/dashboard/*"
           element={
-            <ProtectedRoute requiredRole="ADMIN">
+            <ProtectedRoute requiredRole="OPERATOR">
               <FlowMonitorPage mode="dashboard" />
             </ProtectedRoute>
           }

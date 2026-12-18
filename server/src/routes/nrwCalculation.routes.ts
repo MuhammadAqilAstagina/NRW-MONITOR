@@ -42,7 +42,7 @@ const router = express.Router();
  */
 router.post(
   "/compute",
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   async (req: Request<Record<string, string>>, res: Response) => {
     try {
       const { zoneId, periodStart, periodEnd } = req.body;

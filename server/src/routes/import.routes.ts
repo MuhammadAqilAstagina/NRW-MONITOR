@@ -149,7 +149,7 @@ async function createNodeFromRow(
 router.post(
   "/nodes",
   authenticate,
-  requireRole("ADMIN"),
+  requireRole("OPERATOR"),
   upload.single("file"),
   async (req: Request<Record<string, string>>, res: Response) => {
     if (!req.file) {

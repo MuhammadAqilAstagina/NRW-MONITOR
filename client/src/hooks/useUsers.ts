@@ -2,10 +2,11 @@ import { useState, useEffect, useCallback } from "react";
 import api from "../api/axios";
 import type { AuthUser } from "../context/AuthContext";
 
-export interface AdminResetResult {
-  success: boolean;
-  message: string;
-  sessionId?: string;
+export interface CreateUserPayload {
+  username: string;
+  name: string;
+  password: string;
+  forceChange: boolean;
 }
 
 export function useUsers() {
@@ -40,24 +41,17 @@ export function useUsers() {
     }
   }, []);
 
-  const resetUserPassword = useCallback(
-    async (userId: number, newPassword: string, forceChange: boolean) => {
-      const res = await api.post<AdminResetResult>("/auth/admin/reset-password", {
-        userId,
-        newPassword,
-        forceChange,
-      });
+  const createUser = useCallback(async (payload: CreateUserPayload) => {
+      const res = await api.post<AuthUser>("/auth/users", payload);
       await fetchUsers();
       return res.data;
-    },
-    [fetchUsers]
-  );
+    }, [fetchUsers]);
 
   return {
     users,
     loading,
     error,
-    resetUserPassword,
+    createUser,
     refetch: fetchUsers,
   };
 }

@@ -32,6 +32,7 @@ interface AuthContextValue {
   logout: () => Promise<void>;
   hasRole: (...requiredRoles: string[]) => boolean;
   changePassword: (currentPassword: string, newPassword: string) => Promise<unknown>;
+  updateProfile: (username: string, currentPassword: string, newPassword?: string) => Promise<AuthUser>;
   me: () => Promise<AuthUser>;
 }
 
@@ -46,7 +47,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const hasRole = useCallback(
     (...requiredRoles: string[]) => {
       if (!user) return false;
-      const hierarchy: Record<string, number> = { ADMIN: 3 };
+      const hierarchy: Record<string, number> = { ADMIN: 3, OPERATOR: 2 };
       return requiredRoles.some((role) => hierarchy[user.role] >= hierarchy[role]);
     },
     [user]
@@ -71,6 +72,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setUser(userData);
     return res.data;
   }, []);
+
+  const updateProfile = useCallback(async (username: string, currentPassword: string, newPassword?: string) => {
+    const res = await api.patch<AuthUser>("/auth/me", { username, currentPassword, newPassword });
+    setUser(res.data);
+    return res.data;
+  }, [changePassword]);
 
   const logout = useCallback(async () => {
     try {
@@ -109,9 +116,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       logout,
       hasRole,
       changePassword,
+      updateProfile,
       me,
     }),
-    [user, loading, isAuthenticated, login, logout, hasRole, changePassword, me]
+    [user, loading, isAuthenticated, login, logout, hasRole, changePassword, updateProfile, me]
   );
 
   return <AuthContext.Provider value={ctxValue}>{children}</AuthContext.Provider>;

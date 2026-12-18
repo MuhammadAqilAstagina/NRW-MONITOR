@@ -9,26 +9,27 @@ const ChangePasswordPage = () => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const { changePassword } = useAuth();
+  const { updateProfile, user } = useAuth();
+  const [username, setUsername] = useState(user?.username || "");
   const navigate = useNavigate();
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
 
-    if (newPassword !== confirmPassword) {
+    if (newPassword && newPassword !== confirmPassword) {
       setError("Password baru tidak cocok.");
       return;
     }
 
-    if (newPassword.length < 6) {
+    if (newPassword && newPassword.length < 6) {
       setError("Password baru minimal 6 karakter.");
       return;
     }
 
     setLoading(true);
     try {
-      await changePassword(currentPassword, newPassword);
+      await updateProfile(username, currentPassword, newPassword || undefined);
       navigate("/dashboard", { replace: true });
     } catch (err) {
       setError(
@@ -67,6 +68,13 @@ const ChangePasswordPage = () => {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
+            label="Username"
+            type="text"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            autoComplete="username"
+          />
+          <Input
             label="Password Lama"
             type="password"
             value={currentPassword}
@@ -81,7 +89,6 @@ const ChangePasswordPage = () => {
             type="password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
-            required
             autoComplete="new-password"
             placeholder="Masukkan password baru (min. 6 karakter)"
           />
@@ -91,7 +98,7 @@ const ChangePasswordPage = () => {
             type="password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            required
+            required={Boolean(newPassword)}
             autoComplete="new-password"
             placeholder="Ulangi password baru"
           />
