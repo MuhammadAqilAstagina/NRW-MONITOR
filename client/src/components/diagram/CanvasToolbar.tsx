@@ -1,15 +1,10 @@
 import { useState, useCallback } from "react";
+import { getNodesBounds, getViewportForBounds, type Node } from "@xyflow/react";
 import { Button } from "../ui";
-
-export interface CanvasNodeLike {
-  type?: string | null;
-  position?: { x?: number; y?: number };
-  data?: Record<string, unknown>;
-}
 
 type CanvasToolbarProps = {
   runAutoLayout: (direction: string) => void;
-  getNodes?: () => CanvasNodeLike[];
+  getNodes?: () => Node[];
   getEdges?: () => unknown[];
   fitView?: (opts?: { padding?: number; duration?: number }) => Promise<boolean>;
   zoomIn?: () => void;
@@ -31,7 +26,8 @@ const CanvasToolbar = ({ runAutoLayout, getNodes }: CanvasToolbarProps) => {
 
     try {
       const flowEl = document.querySelector<HTMLElement>(".react-flow");
-      if (!flowEl) {
+      const viewportEl = document.querySelector<HTMLElement>(".react-flow__viewport");
+      if (!flowEl || !viewportEl) {
         setExporting(false);
         return;
       }
@@ -44,54 +40,30 @@ const CanvasToolbar = ({ runAutoLayout, getNodes }: CanvasToolbarProps) => {
         return;
       }
 
-      // Calculate bounds of all nodes
-      let minX = Infinity,
-        minY = Infinity,
-        maxX = -Infinity,
-        maxY = -Infinity;
-      nodes.forEach((node) => {
-        if (node.type === "annotationNode") {
-          const data = (node.data || {}) as { width?: number; height?: number };
-          minX = Math.min(minX, (node.position?.x || 0) - 100);
-          minY = Math.min(minY, (node.position?.y || 0) - 50);
-          maxX = Math.max(maxX, (node.position?.x || 0) + (data.width || 200) + 100);
-          maxY = Math.max(maxY, (node.position?.y || 0) + (data.height || 60) + 50);
-        } else {
-          minX = Math.min(minX, (node.position?.x || 0) - 150);
-          minY = Math.min(minY, (node.position?.y || 0) - 80);
-          maxX = Math.max(maxX, (node.position?.x || 0) + 300);
-          maxY = Math.max(maxY, (node.position?.y || 0) + 160);
-        }
-      });
-
-      const padding = 100;
-      const width = maxX - minX + padding * 2;
-      const height = maxY - minY + padding * 2;
-
-      // Save original styles
-      const originalTransform = flowEl.style.transform;
-      const originalWidth = flowEl.style.width;
-      const originalHeight = flowEl.style.height;
-      const originalOverflow = flowEl.style.overflow;
-
-      // Expand to full bounds
-      flowEl.style.width = `${width}px`;
-      flowEl.style.height = `${height}px`;
-      flowEl.style.overflow = "visible";
-      flowEl.style.transform = `translate(${-minX + padding}px, ${-minY + padding}px)`;
+      const bounds = getNodesBounds(nodes);
+      const padding = 80;
+      const width = Math.ceil(bounds.width + padding * 2);
+      const height = Math.ceil(bounds.height + padding * 2);
+      const viewport = getViewportForBounds(bounds, width, height, 0.1, 2, 0.15);
 
       try {
         // Small delay for rendering
         await new Promise((r) => setTimeout(r, 100));
 
         const { toPng } = await import("html-to-image");
-        const dataUrl = await toPng(flowEl, {
+        const dataUrl = await toPng(viewportEl, {
           backgroundColor:
             document.documentElement.dataset.theme === "dark" ? "#1a1a1a" : "#FAFAFA",
           quality: 1.0,
           pixelRatio: 2,
           width,
           height,
+          style: {
+            width: `${width}px`,
+            height: `${height}px`,
+            transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`,
+            transformOrigin: "0 0",
+          },
           filter: (node) => {
             if (node.classList?.contains("data-export-hide")) return false;
             if (node.classList?.contains("react-flow__controls")) return false;
@@ -106,11 +78,6 @@ const CanvasToolbar = ({ runAutoLayout, getNodes }: CanvasToolbarProps) => {
         link.href = dataUrl;
         link.click();
       } finally {
-        // Restore original styles
-        flowEl.style.transform = originalTransform;
-        flowEl.style.width = originalWidth;
-        flowEl.style.height = originalHeight;
-        flowEl.style.overflow = originalOverflow;
       }
     } catch (err) {
       console.error("Download failed:", err);
