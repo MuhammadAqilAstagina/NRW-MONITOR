@@ -1,0 +1,9 @@
+**/node_modules
+**/.env
+**/*.log
+**/*.sql
+**/backup
+**/dist
+.git
+.github
+client/test-results

@@ -1,4 +1,5 @@
 import dotenv from "dotenv";
+import path from "node:path";
 // Pastikan dotenv di-load sebelum meng-import modul internal
 if (process.env.NODE_ENV !== "test") {
   dotenv.config();
@@ -31,6 +32,7 @@ import nodesBulkRouter from "./routes/nodesBulk.routes.ts";
 import validationRouter from "./routes/validation.routes.ts";
 
 const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
+const CLIENT_DIST = process.env.CLIENT_DIST || "/app/public";
 const app = express();
 
 // 1. Core & Security Middlewares
@@ -48,6 +50,8 @@ const limiter = rateLimit({
   message: { success: false, error: "Terlalu banyak request, coba lagi nanti." },
 });
 app.use("/api", limiter);
+
+app.use(express.static(CLIENT_DIST));
 
 // 3. Dedicated Auth Limiter
 const loginLimiter = rateLimit({
@@ -140,6 +144,16 @@ app.use("/api/nrw-calculations", optionalAuth, nrwCalculationRouter);
 app.use("/api/export", exportRouter);
 
 app.use("/api", validationRouter);
+
+app.use((req, res, next) => {
+  if (req.method !== "GET" || req.path.startsWith("/api") || req.path.startsWith("/socket.io")) {
+    next();
+    return;
+  }
+  res.sendFile(path.join(CLIENT_DIST, "index.html"), (error) => {
+    if (error) next(error);
+  });
+});
 
 // Option tambahan: Tambahkan global error handling middleware di bagian paling akhir
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

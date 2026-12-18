@@ -315,3 +315,76 @@ npm run lint
 ## License
 
 ISC
+
+---
+
+## Overview dan Deployment Production
+
+Project ini memakai dua sumber distribusi:
+
+- **GitHub**: source code, dokumentasi, dan CI.
+- **Docker Hub**: image aplikasi siap jalan: `astagina/nrw-monitor:latest`.
+
+Image aplikasi bersifat all-in-one: Express menyajikan API, Socket.IO, dan frontend React dari port `3001`. MySQL dan Redis tetap memakai image official dan menyimpan data di Docker volume.
+
+### Menjalankan dari source code
+
+```bash
+git clone https://github.com/MuhammadAqilAstagina/NRW-MONITOR.git
+cd NRW-MONITOR
+copy server\.env.example server\.env
+cd server && npm install && npm run dev
+```
+
+Di terminal kedua:
+
+```bash
+cd client
+npm install
+npm run dev
+```
+
+Development membutuhkan MySQL dan Redis dari `docker compose up -d mysql redis`.
+
+### Deployment VPS dari Docker Hub
+
+```bash
+git clone https://github.com/MuhammadAqilAstagina/NRW-MONITOR.git
+cd NRW-MONITOR
+cp .env.prod.example .env
+```
+
+Edit `.env`, terutama tiga password dan `CLIENT_URL`, lalu jalankan:
+
+```bash
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d
+```
+
+Import database hanya saat instalasi pertama. File dump tidak dibawa ke dalam image:
+
+```bash
+docker compose -f docker-compose.prod.yml exec -T mysql \
+  mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" < deploy/dump.sql
+docker compose -f docker-compose.prod.yml exec app npx prisma migrate deploy
+```
+
+Setelah container sehat:
+
+- Aplikasi: `http://<IP-VPS>`
+- Health check: `http://<IP-VPS>/api/health`
+- API docs: `http://<IP-VPS>/api/docs`
+- Log: `docker compose -f docker-compose.prod.yml logs -f app`
+
+Ganti password admin setelah login pertama. Jika telemetry digunakan, isi `TELEMETRY_SOURCE_URL` dan pastikan VPS dapat mengakses alamat sumber sensor. Jangan mengaktifkan `SIMULATOR_ENABLED` dan `TELEMETRY_ENABLED` bersamaan.
+
+### Build dan publish image aplikasi
+
+Dari root repository:
+
+```bash
+docker build -f server/Dockerfile -t astagina/nrw-monitor:latest .
+docker push astagina/nrw-monitor:latest
+```
+
+Jangan memakai image `astagina/nrw-server` atau `astagina/nrw-client` untuk deployment all-in-one. `mysql:8.0` dan `redis:7-alpine` ditarik otomatis dari registry official oleh Compose.
