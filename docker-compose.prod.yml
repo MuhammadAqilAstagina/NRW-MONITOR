@@ -31,7 +31,7 @@ services:
     networks: [nrw-network]
 
   app:
-    image: astagina/nrw-monitor:latest
+    image: astagina/nrw-monitor:demo
     container_name: nrw-app
     environment:
       PORT: 3001
